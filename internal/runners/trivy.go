@@ -1,0 +1,114 @@
+package runners
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+
+	"github.com/sunil-saini/isec/internal/execx"
+	"github.com/sunil-saini/isec/internal/findings"
+	"github.com/sunil-saini/isec/internal/tools"
+)
+
+// TrivyFS: dependency vulns from lockfiles (go.mod, requirements, ...) and misconfigurations
+// in Dockerfiles, Terraform and Kubernetes YAML. Secrets are gitleaks' job.
+var TrivyFS = Runner{
+	Name: "trivy-fs",
+	Skip: needDocker,
+	Run: func(ctx context.Context, e *Env) ([]findings.Finding, string, error) {
+		args := []string{"fs", "--scanners", "vuln,misconfig",
+			"--skip-dirs", "**/node_modules,**/vendor,**/.terraform,**/.venv,**/testdata", "."}
+		fs, err := runTrivy(ctx, e, "trivy-fs.json", args, "")
+		return fs, "", err
+	},
+}
+
+var TrivyImage = Runner{
+	Name: "trivy-image",
+	Skip: needImage,
+	Run: func(ctx context.Context, e *Env) ([]findings.Finding, string, error) {
+		return eachImage(e, func(i int, img Image) ([]findings.Finding, error) {
+			args := []string{"image", "--scanners", "vuln,secret,misconfig", "--input", img.Tar}
+			return runTrivy(ctx, e, fmt.Sprintf("trivy-image-%d.json", i), args, img.Name)
+		})
+	},
+}
+
+type trivyResult struct {
+	Target          string
+	Vulnerabilities []struct {
+		VulnerabilityID, PkgName, InstalledVersion, FixedVersion, Severity, Title string
+	}
+	Misconfigurations []struct {
+		ID, Title, Message, Severity, Status string
+		CauseMetadata                        struct{ StartLine int }
+	}
+	Secrets []struct {
+		RuleID, Title, Severity string
+		StartLine               int
+	}
+}
+
+func ignoreFile(root string) []string {
+	for _, f := range []string{".trivyignore.yaml", ".trivyignore"} {
+		if exists(filepath.Join(root, f)) {
+			return []string{"--ignorefile", f}
+		}
+	}
+	return nil
+}
+
+func runTrivy(ctx context.Context, e *Env, name string, args []string, image string) ([]findings.Finding, error) {
+	out := e.file(name)
+	// The repo's own trivy.yaml could name another vulnerability database, and every repo shares the cache.
+	full := append([]string{args[0], "--config", "/dev/null", "--quiet", "--cache-dir", "/cache", "--format", "json", "--output", out}, ignoreFile(e.Repo.Root)...)
+	full = append(full, args[1:]...)
+	res, err := container(ctx, e, tools.Trivy, "trivy", nil, full...)
+	if err != nil {
+		return nil, err
+	}
+	if res.Code != 0 {
+		return nil, fmt.Errorf("trivy %s: %s", args[0], execx.Tail(res.Stderr, 3))
+	}
+	var rep struct{ Results []trivyResult }
+	if err := readJSON(out, "trivy report", &rep); err != nil {
+		return nil, err
+	}
+	var fs []findings.Finding
+	for _, r := range rep.Results {
+		fs = append(fs, r.findings(image)...)
+	}
+	return fs, nil
+}
+
+// findings: an image scan reports against the image, a repo scan against the lockfile or file.
+func (r trivyResult) findings(image string) []findings.Finding {
+	target := r.Target
+	if image != "" {
+		target = image
+	}
+	var fs []findings.Finding
+	for _, v := range r.Vulnerabilities {
+		fs = append(fs, findings.Finding{
+			Tool: "trivy", Category: findings.Vuln, Severity: findings.ParseSeverity(v.Severity),
+			Rule: v.VulnerabilityID, Message: v.Title, Package: v.PkgName, Version: v.InstalledVersion,
+			Fixed: v.FixedVersion, Target: target,
+		})
+	}
+	for _, m := range r.Misconfigurations {
+		if m.Status != "" && m.Status != "FAIL" {
+			continue
+		}
+		fs = append(fs, findings.Finding{
+			Tool: "trivy", Category: findings.Misconfig, Severity: findings.ParseSeverity(m.Severity),
+			Rule: m.ID, Message: m.Title + ": " + m.Message, File: r.Target, Line: m.CauseMetadata.StartLine, Target: image,
+		})
+	}
+	for _, s := range r.Secrets {
+		fs = append(fs, findings.Finding{
+			Tool: "trivy", Category: findings.Secret, Severity: findings.ParseSeverity(s.Severity),
+			Rule: s.RuleID, Message: s.Title, File: r.Target, Line: s.StartLine, Target: image,
+		})
+	}
+	return fs
+}

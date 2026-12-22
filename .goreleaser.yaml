@@ -1,0 +1,54 @@
+version: 2
+
+builds:
+  - main: .
+    binary: isec
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/sunil-saini/isec/internal/version.Version={{ .Tag }}
+      - -X github.com/sunil-saini/isec/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/sunil-saini/isec/internal/version.Date={{ slice .CommitDate 0 10 }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  # install.sh builds this name; keep them in step.
+  - name_template: "isec_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
+  filters:
+    exclude: ["^docs:", "^test:", "^chore:", "^ci:", "^Merge "]
+
+# brew install sunil-saini/tap/isec
+homebrew_casks:
+  - name: isec
+    description: Catch security issues locally, fix them with AI agents, push safer code
+    homepage: https://github.com/sunil-saini/isec
+    repository:
+      owner: sunil-saini
+      name: homebrew-tap
+      token: "{{ .Env.GITHUB_TOKEN }}"
+    skip_upload: auto
+    commit_msg_template: "isec {{ .Tag }}"
+    hooks:
+      post:
+        # The binary isn't notarized, so Gatekeeper would block it.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/isec"]
+          end
+    zap:
+      trash: ["~/.cache/isec", "~/.config/isec"]
+    caveats: |
+      Add the scan and fix skills to Claude Code, Codex and Antigravity:
+        isec plugin install
+      Before uninstalling isec, remove it again:
+        isec plugin uninstall

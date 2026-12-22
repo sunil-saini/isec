@@ -1,0 +1,4 @@
+# How Codex lists the skill; without it, "fix (isec)"
+interface:
+  display_name: "isec (fix)"
+  short_description: "Fix what isec finds, then scan again until clean"

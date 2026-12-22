@@ -1,0 +1,13 @@
+{
+  "name": "isec",
+  "owner": {
+    "name": "Sunil Saini"
+  },
+  "plugins": [
+    {
+      "name": "isec",
+      "source": "./",
+      "description": "Catch security issues locally, fix them with AI agents, push safer code"
+    }
+  ]
+}

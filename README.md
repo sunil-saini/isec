@@ -1,0 +1,190 @@
+<div align="center">
+
+# isec
+
+**Catch security issues locally, fix them with AI agents, push safer code**
+
+One command checks any project folder for leaked secrets, vulnerable dependencies, bugs and risky configuration, while the code is still local and easy to fix.
+
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2ea043?style=flat-square)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/sunil-saini/isec/total?style=flat-square)](https://github.com/sunil-saini/isec/releases)
+
+![Runs on macOS and Linux](https://img.shields.io/badge/runs_on-macOS_%7C_Linux-57606a?style=flat-square) ![Works with Claude Code, Codex and Antigravity](https://img.shields.io/badge/works_with-Claude_Code_%7C_Codex_%7C_Antigravity-8957e5?style=flat-square)
+
+[Install](#install) · [Upgrade](#upgrade) · [Scan](#scan) · [Fix with AI agents](#fix-with-ai-agents) · [Push hook](#scan-before-every-push) · [What it checks](#what-it-checks) · [SonarQube](#local-sonarqube)
+
+<img src="docs/scan.svg" width="780" alt="isec finds a leaked GitHub token, an empty function and a vulnerable package, then fails the scan">
+
+</div>
+
+<br>
+
+**Built for AI agents:** Claude Code, Codex and Antigravity can fix what the scan finds, then scan again until it's clean.
+
+| 1. Catch | 2. Fix | 3. Push |
+|---|---|---|
+| `isec scan` | `/isec:fix` in an AI agent | `git push` |
+| Runs every scanner that fits the project and prints one report | The agent fixes the blocking findings and scans again until clean | An optional hook scans first and stops a push with blocking findings |
+
+> [!IMPORTANT]
+> Scans run locally and only report: `isec` never uploads code, findings or images, and never changes the repo it scans.
+
+## Install
+
+Needs macOS or Linux with Docker, plus Go for Go repos.
+
+```sh
+brew install sunil-saini/tap/isec
+isec plugin install      # add isec to AI agents
+```
+
+Without Homebrew, one command does both:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sunil-saini/isec/main/install.sh | sh
+```
+
+Then start Docker and check the setup with `isec doctor`.
+
+> [!NOTE]
+> The first scan may take some time, as it downloads the scanners and their data. Later scans usually finish in under a minute.
+
+## Upgrade
+
+`isec` checks for a new release once a day and offers to install it, once per release. To upgrade by hand, run the `curl` command again, or:
+
+```sh
+brew upgrade isec && isec plugin install
+```
+
+The next scan moves the local SonarQube to its new version when needed, keeping its analyses.
+
+## Scan
+
+```sh
+isec scan                    # what the branch changed
+isec scan --full             # the whole repo
+isec scan --only sonar       # one scanner; --skip leaves one out
+isec scan --image app:dev    # scan this image instead of building one
+isec scan --all              # also list findings that don't block
+isec scan --json             # report as JSON
+```
+
+> [!NOTE]
+> `isec` is short for `isec scan`; `isec --help` lists every flag. Reports are saved in `~/.cache/isec/reports`.
+
+> [!WARNING]
+> In a git repo with Go code, a scan runs the repo's own tests on this machine; add `--no-tests` for code that isn't trusted. Outside a git repo no tests run, and the whole folder is scanned, including local files such as `.env`.
+
+<details>
+<summary><b>What a branch scan and a full scan cover</b></summary>
+
+| | `isec scan` | `isec scan --full` |
+|---|---|---|
+| Code and misconfigurations | on lines the branch changed | everywhere |
+| Secrets | the branch's commits and uncommitted files | all git history |
+| Vulnerable dependencies | everywhere | everywhere |
+| Docker images | built when their Dockerfile or dependencies changed | every `Dockerfile`, always built fresh |
+
+</details>
+
+<details>
+<summary><b>Exit codes</b></summary>
+
+| Exit code | Meaning |
+|---|---|
+| `0` | nothing blocking |
+| `1` | blocking findings |
+| `2` | a scanner failed, or `isec` couldn't run |
+
+</details>
+
+## Fix with AI agents
+
+`isec plugin install` asks which agents to set up; `isec plugin install claude codex` picks them directly. Then ask the agent to "fix what isec finds", or run it directly:
+
+| Agent | Only scan and explain | Scan and fix |
+|---|---|---|
+| Claude Code, Antigravity | `/isec:scan` | `/isec:fix` |
+| Codex | `$isec:scan` | `$isec:fix` |
+
+It asks before accepting a finding or making a major version upgrade, and leaves the changes uncommitted for review. Other agents and scripts can use `isec scan --json` and its exit codes.
+
+## Scan before every push
+
+```sh
+isec hook install       # in the repo to protect
+isec hook uninstall
+```
+
+Blocking findings stop the push; `git push --no-verify` skips the scan once. Run `isec scan` once first, so the first push doesn't wait for the downloads.
+
+<details>
+<summary><b>How the hook behaves</b></summary>
+
+- If a scan can't run, for example because Docker is stopped, it shows a warning and the push goes through
+- It scans the working folder, so uncommitted changes count too
+- An existing pre-push hook is never changed; `isec` prints the line to add to it
+
+</details>
+
+## What it checks
+
+| Scanner | Runs on | Finds |
+|---|---|---|
+| gitleaks | every repo | secrets in files and commits |
+| SonarQube | every repo | bugs, code smells and security hotspots; test coverage for Go |
+| Trivy | every repo | vulnerable dependencies; Dockerfile, Terraform and Kubernetes misconfigurations |
+| govulncheck | Go repos | vulnerable Go code that is actually called |
+| Trivy and Grype | each `Dockerfile` in the repo | vulnerable packages in the built image |
+
+<details>
+<summary><b>What blocks, and how to accept a finding</b></summary>
+
+| Finding | Blocks |
+|---|---|
+| Secret | always |
+| SonarQube issue or hotspot | always |
+| Vulnerability | when HIGH or CRITICAL and a fix exists, unless it is in Go code that is never called |
+| Misconfiguration | when HIGH or CRITICAL |
+
+Go standard library findings from govulncheck never block: they describe the local Go version, not the release build.
+
+To accept a finding, add it to the scanner's own ignore file in the repo: `.gitleaksignore`, `.trivyignore.yaml` or `.grype.yaml`. A repo's `trivy.yaml` and `sonar-project.properties` are not used, as they could redirect a scan.
+
+</details>
+
+## Local SonarQube
+
+One server at `http://localhost:19731` serves every repo. `isec` starts it when needed.
+
+<details>
+<summary><b>Commands, sign-in and rules</b></summary>
+
+```sh
+isec sonar up | down | status | open
+isec sonar purge        # delete the server and every analysis
+```
+
+- **Sign in** as `admin`; the password is in `~/.config/isec/sonar/admin-password`
+- **Rules**: `isec` turns on the full "Sonar way comprehensive" set, unless another default profile is chosen
+- **Going back** to an older `isec` needs `isec sonar purge` first, if its SonarQube version is older too
+
+</details>
+
+## Uninstall
+
+```sh
+isec sonar purge                 # SonarQube and its data
+isec plugin uninstall            # isec, from every agent
+brew uninstall --zap isec        # the command, its settings and cache
+```
+
+Without Homebrew, replace the last step with `rm -rf ~/.local/bin/isec ~/.config/isec ~/.cache/isec`.
+
+## Report a problem
+
+Open an [issue](https://github.com/sunil-saini/isec/issues) with what happened and the output of `isec version` and `isec doctor`.
+
+## License
+
+[GPL-3.0](LICENSE)

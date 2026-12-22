@@ -1,0 +1,13 @@
+/isec
+/bin/
+/dist/
+.DS_Store
+
+# Test and coverage output
+*.test
+*.out
+*.coverprofile
+
+go.work
+go.work.sum
+.env

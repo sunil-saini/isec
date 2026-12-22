@@ -1,0 +1,44 @@
+# Local SonarQube shared by every repo isec scans. isec fills in the images.
+name: isec-sonar
+
+services:
+  sonarqube:
+    image: SONARQUBE_IMAGE
+    depends_on: [db]
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+      # No mmap: Docker Desktop's VM may not allow the vm.max_map_count Elasticsearch wants
+      SONAR_SEARCH_JAVAADDITIONALOPTS: -Dnode.store.allow_mmap=false
+    ports:
+      - 127.0.0.1:19731:9000
+    volumes:
+      - data:/opt/sonarqube/data
+      - extensions:/opt/sonarqube/extensions
+      - logs:/opt/sonarqube/logs
+    networks: [default, db]
+
+  # Postgres, not the embedded H2: H2 can't be carried over to a newer SonarQube
+  db:
+    image: POSTGRES_IMAGE
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+      # The default path differs per major version, so an upgrade would silently start empty
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - db:/var/lib/postgresql/data
+    networks: [db]
+
+# Only SonarQube reaches the database, whose password is no secret
+networks:
+  db:
+    internal: true
+
+volumes:
+  data:
+  extensions:
+  logs:
+  db:

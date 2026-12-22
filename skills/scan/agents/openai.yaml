@@ -1,0 +1,4 @@
+# How Codex lists the skill; without it, "scan (isec)"
+interface:
+  display_name: "isec (scan)"
+  short_description: "Scan for security issues and explain them"
