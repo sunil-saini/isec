@@ -104,6 +104,10 @@ func (s *session) prepareImages(ctx context.Context) {
 	if len(files) == 0 {
 		return
 	}
+	if reason := s.unsafeToBuild(); reason != "" {
+		s.record(findings.Status{Tool: dockerBuild, State: findings.Errored, Detail: "not built: " + reason}, nil)
+		return
+	}
 	var built, failed []string
 	for _, df := range files {
 		tag, err := build(ctx, s.repo, df, s.opts.full, s.progress)
@@ -124,6 +128,21 @@ func (s *session) prepareImages(ctx context.Context) {
 		st.Detail += " · " + findings.Plural(n, "unchanged image") + " not scanned (--full scans all)"
 	}
 	s.record(st, nil)
+}
+
+// unsafeToBuild: a build installs the project's packages, which runs a malicious one.
+func (s *session) unsafeToBuild() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, f := range s.found {
+		if f.Malicious {
+			return "it could install the malicious package " + f.Package + " " + f.Version
+		}
+	}
+	if s.statuses[runners.GrypeFS.Name].State == findings.Errored {
+		return runners.GrypeFS.Name + " failed, so malicious packages can't be ruled out"
+	}
+	return ""
 }
 
 // addImage: name is what the report calls the image.

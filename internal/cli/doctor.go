@@ -18,7 +18,6 @@ import (
 var hostTools = []struct{ bin, install, use string }{
 	{"git", "xcode-select --install", "required"},
 	{"docker", "Docker Desktop", "required: every scanner runs in a container"},
-	{"go", "brew install go", "Go repos only: coverage and govulncheck"},
 }
 
 func doctor(ctx context.Context, w io.Writer) int {

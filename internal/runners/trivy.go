@@ -1,10 +1,14 @@
 package runners
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	"github.com/sunil-saini/isec/internal/execx"
 	"github.com/sunil-saini/isec/internal/findings"
@@ -13,22 +17,48 @@ import (
 	"github.com/sunil-saini/isec/internal/tools"
 )
 
+const scanners = "--scanners"
+
+// skipDirs hold other projects' code, or test data that is wrong on purpose.
+var skipDirs = []string{"node_modules", "vendor", ".terraform", ".venv", "testdata"}
+
 // TrivyFS: dependency vulns from lockfiles (go.mod, requirements, ...) and misconfigurations
 // in Dockerfiles, Terraform and Kubernetes YAML. Secrets are gitleaks' job.
 var TrivyFS = Runner{
 	Name: "trivy-fs",
 	Skip: needDocker,
 	Run: func(ctx context.Context, e *Env) ([]findings.Finding, string, error) {
-		args := []string{"fs", "--scanners", "vuln,misconfig",
-			"--skip-dirs", "**/node_modules,**/vendor,**/.terraform,**/.venv,**/testdata", "."}
-		fs, err := runTrivy(ctx, e, "trivy-fs.json", args, "")
-		if err != nil && e.Repo.Has(repo.Java) && ctx.Err() == nil {
-			// Maven repositories refuse frequent requests, which would lose every other result too
-			fs, _ = runTrivy(ctx, e, "trivy-fs.json", append(args, "--offline-scan"), "")
-			err = fmt.Errorf("%w | Findings listed for trivy-fs come from an offline retry and may be incomplete", err)
+		args := []string{"fs", scanners, "vuln,misconfig", "--skip-dirs", "**/" + strings.Join(skipDirs, ",**/"), "."}
+		if !e.Repo.Has(repo.Java) {
+			fs, _, err := runTrivy(ctx, e, "trivy-fs.json", args, "")
+			return fs, "", err
 		}
-		return fs, "", err
+		fs, log, err := runTrivy(ctx, e, "trivy-fs.json", append(args, "--debug"), "")
+		if err != nil {
+			return fs, "", err
+		}
+		note, err := missingPoms(log)
+		return fs, note, err
 	},
+}
+
+var missingPom = regexp.MustCompile(`err="(\S+) was not found in local/remote repositories"`)
+
+// missingPoms: Trivy only logs a Maven package it can't read, whose own dependencies then go
+// unchecked. A few are normal, such as test tools; with most missing the scan didn't happen.
+func missingPoms(log []byte) (note string, err error) {
+	missing := map[string]bool{}
+	for _, m := range missingPom.FindAllSubmatch(log, -1) {
+		missing[string(m[1])] = true
+	}
+	if len(missing) == 0 {
+		return "", nil
+	}
+	note = findings.Plural(len(missing), "Maven package") + " not in ~/.m2, so their own dependencies were not checked"
+	if 2*len(missing) >= bytes.Count(log, []byte("[pom] Resolving...")) {
+		return "", errors.New(note + "; build the project once, then scan again")
+	}
+	return note, nil
 }
 
 var TrivyImage = Runner{
@@ -36,8 +66,9 @@ var TrivyImage = Runner{
 	Skip: needImage,
 	Run: func(ctx context.Context, e *Env) ([]findings.Finding, string, error) {
 		return eachImage(e, func(i int, img Image) ([]findings.Finding, error) {
-			args := []string{"image", "--scanners", "vuln,secret,misconfig", "--input", img.Tar}
-			return runTrivy(ctx, e, fmt.Sprintf("trivy-image-%d.json", i), args, img.Name)
+			args := []string{"image", scanners, "vuln,secret,misconfig", "--input", img.Tar}
+			fs, _, err := runTrivy(ctx, e, fmt.Sprintf("trivy-image-%d.json", i), args, img.Name)
+			return fs, err
 		})
 	},
 }
@@ -84,27 +115,54 @@ func mavenCache(e *Env) []string {
 	return []string{"-v", dir + ":/cache/home/.m2/repository:ro"}
 }
 
-func runTrivy(ctx context.Context, e *Env, name string, args []string, image string) ([]findings.Finding, error) {
+// trivyFlags: the repo's own trivy.yaml could name another vulnerability database, and every
+// repo shares the cache.
+var trivyFlags = []string{"--config", "/dev/null", "--disable-telemetry", "--skip-version-check", "--cache-dir", "/cache"}
+
+// updateTrivy scans an empty folder: that downloads the vulnerabilities and the configuration checks.
+func updateTrivy(ctx context.Context) error {
+	if err := update(ctx, tools.Trivy, "trivy", nil, append([]string{"fs", "--quiet", scanners, "vuln,misconfig", "/mnt"}, trivyFlags...)...); err != nil {
+		return err
+	}
+	if exists(filepath.Join(paths.Cache(), "trivy", "java-db")) {
+		return updateJavaDB(ctx)
+	}
+	return nil
+}
+
+// updateJavaDB is apart as it is large, and only images with .jar files need it.
+func updateJavaDB(ctx context.Context) error {
+	return update(ctx, tools.Trivy, "trivy", nil, append([]string{"image", "--quiet", "--download-java-db-only"}, trivyFlags...)...)
+}
+
+func runTrivy(ctx context.Context, e *Env, name string, args []string, image string) (fs []findings.Finding, log []byte, err error) {
+	if err := updateTrivy(ctx); err != nil {
+		return nil, nil, err
+	}
 	out := e.file(name)
-	// The repo's own trivy.yaml could name another vulnerability database, and every repo shares the cache.
-	full := append([]string{args[0], "--config", "/dev/null", "--quiet", "--disable-telemetry", "--skip-version-check", "--cache-dir", "/cache", "--format", "json", "--output", out}, ignoreFile(e.Repo.Root)...)
-	full = append(full, args[1:]...)
+	full := append([]string{args[0], "--skip-db-update", "--skip-java-db-update", "--skip-check-update", "--offline-scan", "--format", "json", "--output", out}, trivyFlags...)
+	full = append(append(full, ignoreFile(e.Repo.Root)...), args[1:]...)
 	res, err := container(ctx, e, tools.Trivy, "trivy", mavenCache(e), full...)
+	if err == nil && res.Code != 0 && bytes.Contains(res.Stderr, []byte("Java DB")) {
+		if err := updateJavaDB(ctx); err != nil {
+			return nil, nil, err
+		}
+		res, err = container(ctx, e, tools.Trivy, "trivy", mavenCache(e), full...)
+	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if res.Code != 0 {
-		return nil, fmt.Errorf("trivy %s: %s", args[0], execx.Tail(res.Stderr, 3))
+		return nil, nil, fmt.Errorf("trivy %s: %s", args[0], execx.Tail(res.Stderr, 3))
 	}
 	var rep struct{ Results []trivyResult }
 	if err := readJSON(out, "trivy report", &rep); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var fs []findings.Finding
 	for _, r := range rep.Results {
 		fs = append(fs, r.findings(image)...)
 	}
-	return fs, nil
+	return fs, res.Stderr, nil
 }
 
 // findings: an image scan reports against the image, a repo scan against the lockfile or file.

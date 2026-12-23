@@ -10,6 +10,7 @@ services:
       SONAR_JDBC_USERNAME: sonar
       SONAR_JDBC_PASSWORD: sonar
       SONAR_TELEMETRY_ENABLE: "false"
+      SONAR_UPDATECENTER_ACTIVATE: "false"
       # No mmap: Docker Desktop's VM may not allow the vm.max_map_count Elasticsearch wants
       SONAR_SEARCH_JAVAADDITIONALOPTS: -Dnode.store.allow_mmap=false
     ports:
@@ -18,7 +19,9 @@ services:
       - data:/opt/sonarqube/data
       - extensions:/opt/sonarqube/extensions
       - logs:/opt/sonarqube/logs
-    networks: [default, db]
+    networks: [default, db, scan]
+    # Finds the other containers but no internet address: the server holds the scanned code
+    dns: 127.0.0.1
 
   # Postgres, not the embedded H2: H2 can't be carried over to a newer SonarQube
   db:
@@ -33,9 +36,12 @@ services:
       - db:/var/lib/postgresql/data
     networks: [db]
 
-# Only SonarQube reaches the database, whose password is no secret
+# Internal networks lead nowhere else. The database password is no secret, and the scanner
+# reads the whole repo.
 networks:
   db:
+    internal: true
+  scan:
     internal: true
 
 volumes:

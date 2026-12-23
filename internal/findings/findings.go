@@ -76,9 +76,10 @@ type Finding struct {
 	Fixed    string   `json:"fixed,omitempty"`
 	Target   string   `json:"target,omitempty"` // images and lockfiles the vuln was found in
 	Blocking bool     `json:"blocking"`
-	Changed  bool     `json:"changed,omitempty"`  // known to come from this branch; absent when not known
-	Sources  []string `json:"sources"`            // runners that reported it
-	Advisory bool     `json:"advisory,omitempty"` // shown, never blocks
+	Changed  bool     `json:"changed,omitempty"` // known to come from this branch; absent when not known
+	Sources  []string `json:"sources"`           // runners that reported it
+
+	Malicious bool `json:"malicious,omitempty"` // the package itself is an attack
 }
 
 func (f Finding) Location() string {
@@ -97,18 +98,14 @@ func (f Finding) Location() string {
 	return cmp.Or(f.Target, "whole project")
 }
 
-// Policy: secrets and Sonar findings always block; vulns block from HIGH when a fix exists;
-// misconfigurations block from HIGH.
+// Policy: secrets, Sonar findings and malicious packages always block; other vulns block from
+// HIGH when a fix exists; misconfigurations block from HIGH.
 func (f *Finding) Gate() {
-	if f.Advisory {
-		f.Blocking = false
-		return
-	}
 	switch f.Category {
 	case Secret, Code, Hotspot:
 		f.Blocking = true
 	case Vuln:
-		f.Blocking = f.Severity.AtLeast(High) && f.Fixed != ""
+		f.Blocking = f.Malicious || f.Severity.AtLeast(High) && f.Fixed != ""
 	case Misconfig:
 		f.Blocking = f.Severity.AtLeast(High)
 	}
@@ -164,10 +161,17 @@ func mergeAll(in []Finding, same func(a, b Finding) bool) []Finding {
 }
 
 func sameVuln(a, b Finding) bool {
-	if a.Category != Vuln || b.Category != Vuln || a.Package != b.Package || a.Version != b.Version {
+	if a.Category != Vuln || b.Category != Vuln || !samePackage(a.Package, b.Package) || a.Version != b.Version {
 		return false
 	}
 	return slices.ContainsFunc(a.ids(), func(id string) bool { return slices.Contains(b.ids(), id) })
+}
+
+// samePackage: Python treats Typing_Extensions and typing-extensions as one name, and scanners
+// spell it either way.
+func samePackage(a, b string) bool {
+	plain := strings.NewReplacer("_", "-", ".", "-")
+	return a == b || strings.EqualFold(plain.Replace(a), plain.Replace(b))
 }
 
 func sameSecret(secret, sonar Finding) bool {
@@ -179,12 +183,12 @@ func (f Finding) ids() []string { return append([]string{f.Rule}, f.Aliases...) 
 
 // merge folds in another report of the same problem: highest severity, any known fix.
 func (f *Finding) merge(o Finding) {
-	if o.Category == Secret && f.Category != Secret || f.Advisory && !o.Advisory {
+	if o.Category == Secret && f.Category != Secret {
 		f.Category, f.Rule, o.Rule = o.Category, o.Rule, f.Rule
 		f.Message = o.Message
 	}
-	f.Advisory = f.Advisory && o.Advisory
 	f.Changed = f.Changed || o.Changed
+	f.Malicious = f.Malicious || o.Malicious
 	f.Tool = join(f.Tool, o.Tool, "+")
 	f.Target = joinTargets(f.Target, o.Target)
 	for _, s := range o.Sources {

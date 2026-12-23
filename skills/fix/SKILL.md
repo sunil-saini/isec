@@ -18,7 +18,8 @@ isec scan --json --full     # the whole repo, when asked to clean it up
 - Run it once and wait: it usually takes under a minute, longer when it builds images, and a second scan of the same repo only waits for the first
 - The output can be long. If it is cut off, read the saved report instead of scanning again: its path is in `report`, near the top of the JSON
 - Outside a git repo it scans the whole folder; a secret in a local file such as `.env` is then reported, so ask the user whether it belongs there
-- The scan runs the repo's Go tests on this machine; for code the user doesn't trust, add `--no-tests`
+- Everything runs in containers without internet access, except building a Dockerfile; for code the user doesn't trust, add `--no-image`
+- "not on this machine" for Go modules or Maven packages → suggest `go mod download` or building the project once, which contacts their servers
 - `isec: command not found` → give the user `brew install sunil-saini/tap/isec`, or `curl -fsSL https://raw.githubusercontent.com/sunil-saini/isec/main/install.sh | sh` without Homebrew; don't install it yourself
 - A scanner shows `skipped` with "not installed" → mention `isec doctor` and its install hint; never install tools without asking
 - Exit code: `0` clean, `1` blocking findings, `2` a scanner failed (read its `detail`)
@@ -46,6 +47,7 @@ Each finding has `category`, `severity`, `tool`, `rule`, `message`, `file`/`line
 - When it is safe as written, say why; the user marks it Safe in the local SonarQube UI
 
 **vuln** (dependency or image)
+- `malicious: true`: the package itself is an attack. Stop and tell the user first: remove it or go back to a version from before the attack, and if it was ever installed, treat the secrets on that machine as stolen
 - Go module: `go get <module>@<fixed>`, `go mod tidy`, then build and test; with several findings on one module, take the highest `fixed`
 - Package `stdlib` in an image: the binary was built with an old Go. Raise `toolchain` in `go.mod` (or the Go base image in the Dockerfile) to the fixed version, and rebuild the binary before scanning again, for the same platform as the old one (`go version -m <binary>` shows its `GOOS` and `GOARCH`)
 - Python: bump the pin in the requirements / pyproject file to the fixed version

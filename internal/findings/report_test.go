@@ -24,14 +24,6 @@ func TestLocation(t *testing.T) {
 	}
 }
 
-func TestAdvisoryNeverBlocks(t *testing.T) {
-	f := Finding{Category: Secret, Advisory: true, Blocking: true}
-	f.Gate()
-	if f.Blocking {
-		t.Error("advisory finding blocks")
-	}
-}
-
 func TestDedupeKeepsExistingFix(t *testing.T) {
 	out := Dedupe([]Finding{
 		{Tool: "trivy", Category: Vuln, Rule: "CVE-1", Severity: High, Fixed: "2", Sources: []string{"trivy-image"}},

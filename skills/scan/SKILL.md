@@ -18,7 +18,8 @@ isec scan --json --full     # the whole repo, when asked for it
 - Run it once and wait: it usually takes under a minute, longer when it builds images, and a second scan of the same repo only waits for the first
 - The output can be long. If it is cut off, read the saved report instead of scanning again: its path is in `report`, near the top of the JSON
 - Outside a git repo it scans the whole folder, including local files such as `.env`
-- The scan runs the repo's Go tests on this machine; for code the user doesn't trust, add `--no-tests`
+- Everything runs in containers without internet access, except building a Dockerfile; for code the user doesn't trust, add `--no-image`
+- "not on this machine" for Go modules or Maven packages → suggest `go mod download` or building the project once, which contacts their servers
 - `isec: command not found` → give the user `brew install sunil-saini/tap/isec`, or `curl -fsSL https://raw.githubusercontent.com/sunil-saini/isec/main/install.sh | sh` without Homebrew; don't install it yourself
 - The first run starts a local SonarQube in Docker and downloads vulnerability data; it can take a few minutes
 - Exit code: `0` clean, `1` blocking findings, `2` a scanner failed (read its `detail`)
@@ -35,6 +36,7 @@ Always use this layout, also when it is clean:
 | ✓ gitleaks | clean |
 | ✗ sonar | 1 blocking of 1 |
 | ✗ trivy-fs | 2 blocking of 7 |
+| ✓ grype-fs | clean |
 | ○ grype | not checked: no Dockerfile or dependency change |
 
 **Blocking**

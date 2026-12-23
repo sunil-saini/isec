@@ -29,8 +29,12 @@ func fastTasks(t *testing.T) {
 func scannerOK(t *testing.T, e *Env, goCode int) func(c call) (execx.Result, error) {
 	return func(c call) (execx.Result, error) {
 		switch c.tool() {
-		case "go":
-			cov, _ := strings.CutPrefix(c.args[3], "-coverprofile=")
+		case tools.Go:
+			i := slices.IndexFunc(c.args, func(a string) bool { return strings.HasPrefix(a, "-coverprofile=") })
+			if i < 0 {
+				return ok() // govulncheck
+			}
+			cov := strings.TrimPrefix(c.args[i], "-coverprofile=")
 			if err := os.WriteFile(cov, []byte("mode: set\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}

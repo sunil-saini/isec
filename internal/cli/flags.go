@@ -27,7 +27,7 @@ func parse(args []string, stderr io.Writer) (opts, string, error) {
 	fl.StringVar(&o.image, "image", "", "scan this image instead of building one")
 	fl.StringVar(&o.dockerfile, "dockerfile", "", "build only this Dockerfile (default: each one in the repo)")
 	fl.BoolVar(&o.noImage, "no-image", false, "skip the image build and image scanners")
-	fl.BoolVar(&o.noTests, "no-tests", false, "skip go test, which runs the repo's code (SonarQube then has no coverage)")
+	fl.BoolVar(&o.noTests, "no-tests", false, "skip go test (SonarQube then has no coverage)")
 	fl.BoolVar(&o.jsonOut, "json", false, "print the report as JSON")
 	fl.BoolVar(&o.all, "all", false, "list non-blocking findings too")
 	if err := fl.Parse(args); err != nil {

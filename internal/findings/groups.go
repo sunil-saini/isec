@@ -137,6 +137,9 @@ func fixNote(st Style, fs []Finding) string {
 			unfixed++
 		}
 	}
+	if slices.ContainsFunc(fs, func(f Finding) bool { return f.Malicious && f.Fixed == "" }) {
+		return st.Red("malicious package: remove it")
+	}
 	if unfixed == len(fs) {
 		return st.Dim("no fix yet")
 	}

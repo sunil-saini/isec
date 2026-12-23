@@ -23,14 +23,14 @@ func TestDoctor(t *testing.T) {
 
 	f.fail["image"] = execx.Result{Code: 1}
 	execx.LookPath = func(file string) (string, error) {
-		if file == "go" {
+		if file == "git" {
 			return "", errBoom
 		}
 		return "/bin/" + file, nil
 	}
 	out.Reset()
-	if code := run(context.Background(), []string{"doctor"}, streams{out: &out, err: &out}); code != 1 || !strings.Contains(out.String(), "pulled on first scan") || !strings.Contains(out.String(), "brew install go") {
-		t.Errorf("doctor without go: %d\n%s", code, out.String())
+	if code := run(context.Background(), []string{"doctor"}, streams{out: &out, err: &out}); code != 1 || !strings.Contains(out.String(), "pulled on first scan") || !strings.Contains(out.String(), "xcode-select --install") {
+		t.Errorf("doctor without git: %d\n%s", code, out.String())
 	}
 
 	execx.LookPath = func(string) (string, error) { return "", errBoom }

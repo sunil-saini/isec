@@ -19,10 +19,11 @@ func TestDowngradeUncalled(t *testing.T) {
 		{Tool: "trivy", Category: findings.Vuln, Rule: "CVE-2", Target: "go.mod", Blocking: true},
 		{Tool: "trivy", Category: findings.Vuln, Rule: "CVE-3", Target: "img", Blocking: true},
 		{Tool: "trivy", Category: findings.Vuln, Rule: "CVE-4", Target: "not/read/go.mod", Blocking: true},
+		{Tool: "grype", Category: findings.Vuln, Rule: "GHSA-5", Target: "go.mod", Blocking: true, Malicious: true},
 	}
 	modules := []string{"."}
 	note := downgradeUncalled(ran, fs, modules)
-	if !strings.HasPrefix(note, "1 Go module vuln not blocking") || !fs[1].Blocking || fs[2].Blocking || !fs[3].Blocking || !fs[4].Blocking {
+	if !strings.HasPrefix(note, "1 Go module vuln not blocking") || !fs[1].Blocking || fs[2].Blocking || !fs[3].Blocking || !fs[4].Blocking || !fs[5].Blocking {
 		t.Errorf("note %q, %+v", note, fs)
 	}
 	if downgradeUncalled(ran, fs[:2], modules) != "" || downgradeUncalled(map[string]findings.Status{}, fs, modules) != "" {

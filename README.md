@@ -26,7 +26,7 @@ One command checks any project folder for leaked secrets, vulnerable dependencie
 | Runs every scanner that fits the project and prints one report | The agent fixes the blocking findings and scans again until clean | An optional hook scans first and stops a push with blocking findings |
 
 > [!IMPORTANT]
-> Scans run locally and only report: `isec` never uploads code, findings or images, and never changes the repo it scans.
+> **No scanner can send anything out.** Whatever reads the repo runs in a container without internet access, so code, findings and even package names can't leak. Scans only report and never change the repo. The one step with internet access is [building a Dockerfile](#scanners).
 
 ## What it covers
 
@@ -38,11 +38,11 @@ One command checks any project folder for leaked secrets, vulnerable dependencie
 | **Risky configuration** | Dockerfile, Kubernetes, Helm, Terraform, CloudFormation, Azure Resource Manager, Ansible |
 | **Docker images** | system packages and the dependencies inside |
 
-Dependencies are read from the lockfile, or from `go.mod`, `requirements.txt` and `pom.xml`. Build Java projects once before scanning: indirect Maven dependencies are read from `~/.m2`, and SonarQube finds more with compiled classes.
+Dependencies are read from the lockfile, or from `go.mod`, `requirements.txt` and `pom.xml`. Build Java projects once before scanning: indirect Maven dependencies are read only from `~/.m2`, and SonarQube finds more with compiled classes. Go modules must be downloaded too (`go mod download`).
 
 ## Install
 
-Needs macOS or Linux with Docker, plus Go for Go repos.
+Needs macOS or Linux with Docker.
 
 ```sh
 brew install sunil-saini/tap/isec
@@ -85,7 +85,7 @@ isec scan --json             # report as JSON
 > `isec` is short for `isec scan`; `isec --help` lists every flag. Reports are saved in `~/.cache/isec/reports`.
 
 > [!WARNING]
-> In a git repo with Go code, a scan runs the repo's own tests on this machine; add `--no-tests` for code that isn't trusted. Outside a git repo no tests run, and the whole folder is scanned, including local files such as `.env`.
+> Outside a git repo the whole folder is scanned, including local files such as `.env`, and Go tests don't run.
 
 <details>
 <summary><b>What a branch scan and a full scan cover</b></summary>
@@ -146,8 +146,14 @@ Blocking findings stop the push; `git push --no-verify` skips the scan once. Run
 | gitleaks | every repo | secrets in files and commits |
 | SonarQube | every repo | bugs, code smells and security hotspots; test coverage for Go |
 | Trivy | every repo | vulnerable dependencies and risky configuration |
+| Grype | every repo | malicious packages and vulnerable dependencies |
 | govulncheck | Go repos | vulnerable Go code that is actually called |
 | Trivy and Grype | each `Dockerfile` in the repo | vulnerable packages in the built image |
+
+Vulnerability data is downloaded first, in full and without the repo, so no one can tell which packages it uses. Go tests run without internet access too.
+
+> [!WARNING]
+> Building a `Dockerfile` needs internet access, as it installs the project's packages. `isec` doesn't build when it finds a malicious package; `--no-image` skips building altogether.
 
 <details>
 <summary><b>What blocks, and how to accept a finding</b></summary>
@@ -156,10 +162,9 @@ Blocking findings stop the push; `git push --no-verify` skips the scan once. Run
 |---|---|
 | Secret | always |
 | SonarQube issue or hotspot | always |
+| Malicious package | always |
 | Vulnerability | when HIGH or CRITICAL and a fix exists, unless it is in Go code that is never called |
 | Misconfiguration | when HIGH or CRITICAL |
-
-Go standard library findings from govulncheck never block: they describe the local Go version, not the release build.
 
 To accept a finding, add it to the scanner's own ignore file in the repo: `.gitleaksignore`, `.trivyignore.yaml` or `.grype.yaml`. A repo's `trivy.yaml` and `sonar-project.properties` are not used, as they could redirect a scan.
 
@@ -168,7 +173,7 @@ To accept a finding, add it to the scanner's own ignore file in the repo: `.gitl
 <details>
 <summary><b>Other scanners considered</b></summary>
 
-Tried in December 2026 on a few repos, mostly Go with some Python and React:
+Tried in December 2026 on a few repos, mostly Go with some Python, Java and React:
 
 | Scanner | Why it was left out |
 |---|---|
@@ -177,6 +182,7 @@ Tried in December 2026 on a few repos, mostly Go with some Python and React:
 | [Bandit](https://github.com/PyCQA/bandit) | only minor notes and false positives |
 | [TruffleHog](https://github.com/trufflesecurity/trufflehog) | nothing real beyond gitleaks |
 | [ZAP](https://github.com/zaproxy/zaproxy) | found real gaps, but needs a running app; worth running separately on web apps |
+| [OSV-Scanner](https://github.com/google/osv-scanner) | mostly repeated Trivy and Grype; its default mode sends package names to Google |
 
 Not tried, as they cover the same ground:
 
@@ -184,7 +190,7 @@ Not tried, as they cover the same ground:
 |---|---|
 | [Checkov](https://github.com/bridgecrewio/checkov), [KICS](https://github.com/Checkmarx/kics), [kube-linter](https://github.com/stackrox/kube-linter) | Trivy's configuration checks |
 | [Hadolint](https://github.com/hadolint/hadolint) | Trivy and SonarQube on Dockerfiles |
-| [OSV-Scanner](https://github.com/google/osv-scanner), [npm audit](https://github.com/npm/cli), [Retire.js](https://github.com/RetireJS/retire.js), [Snyk](https://github.com/snyk/cli) | Trivy, Grype and govulncheck on dependencies |
+| [npm audit](https://github.com/npm/cli), [Retire.js](https://github.com/RetireJS/retire.js), [Snyk](https://github.com/snyk/cli) | Trivy, Grype and govulncheck on dependencies |
 
 </details>
 

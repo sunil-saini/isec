@@ -2,6 +2,7 @@ package findings
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -22,6 +23,19 @@ func TestGate(t *testing.T) {
 		if c.f.Blocking != c.want {
 			t.Errorf("%+v: blocking = %v", c.f, c.f.Blocking)
 		}
+	}
+}
+
+func TestMaliciousPackageBlocks(t *testing.T) {
+	f := Finding{Tool: "grype", Category: Vuln, Severity: Critical, Rule: "GHSA-1", Package: "chalk", Version: "5.6.1", Target: "package-lock.json", Malicious: true}
+	f.Gate()
+	if !f.Blocking {
+		t.Error("no fix, so it didn't block")
+	}
+	var b strings.Builder
+	(&Report{Findings: []Finding{f}}).Text(&b, false)
+	if !strings.Contains(b.String(), "malicious package: remove it") {
+		t.Error(b.String())
 	}
 }
 
@@ -64,6 +78,16 @@ func TestDedupeAcrossDatabases(t *testing.T) {
 	}
 }
 
+func TestDedupePackageSpelling(t *testing.T) {
+	out := Dedupe([]Finding{
+		{Tool: "trivy", Category: Vuln, Rule: "CVE-1", Package: "Typing_Extensions", Version: "1", Target: "requirements.txt"},
+		{Tool: "grype", Category: Vuln, Rule: "GHSA-1", Aliases: []string{"CVE-1"}, Package: "typing-extensions", Version: "1", Target: "requirements.txt"},
+	})
+	if len(out) != 1 {
+		t.Errorf("got %+v", out)
+	}
+}
+
 func TestDedupeLinksLater(t *testing.T) {
 	out := Dedupe([]Finding{
 		{Tool: "a", Category: Vuln, Rule: "CVE-1"},
@@ -82,16 +106,6 @@ func TestJoinTargetsKeepsBlockingApart(t *testing.T) {
 		{Category: Vuln, Rule: "CVE-1", Target: "img", Severity: High, Fixed: "2", Blocking: true},
 	})
 	if len(out) != 2 || out[0].Blocking || !out[1].Blocking || out[0].Target != "go.mod, tools/go.mod" {
-		t.Errorf("got %+v", out)
-	}
-}
-
-func TestDedupeAdvisory(t *testing.T) {
-	out := Dedupe([]Finding{
-		{Tool: "govulncheck", Category: Vuln, Rule: "GO-1", Aliases: []string{"CVE-1"}, Severity: High, Fixed: "2", Message: "[local Go toolchain] x", Advisory: true},
-		{Tool: "trivy", Category: Vuln, Rule: "CVE-1", Severity: High, Fixed: "2", Message: "x"},
-	})
-	if len(out) != 1 || !out[0].Blocking || out[0].Message != "x" {
 		t.Errorf("got %+v", out)
 	}
 }

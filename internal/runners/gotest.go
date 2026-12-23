@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sunil-saini/isec/internal/execx"
 	"github.com/sunil-saini/isec/internal/findings"
 	"github.com/sunil-saini/isec/internal/repo"
 )
@@ -48,7 +47,7 @@ func testModule(ctx context.Context, e *Env, i int, mod string) bool {
 	}
 	fmt.Fprintf(e.Log, "  · sonar: go test %s (in %s)\n", findings.Clean(strings.Join(pkgs, " ")), findings.Clean(mod))
 	args := append([]string{"test", "-timeout", "10m", "-coverprofile=" + e.file(coverageFile(i)), "-json"}, pkgs...)
-	res, err := execx.Run(ctx, filepath.Join(e.Repo.Root, mod), "go", args...)
+	res, err := goRun(ctx, e, mod, append([]string{"go"}, args...)...)
 	if err != nil {
 		return false
 	}

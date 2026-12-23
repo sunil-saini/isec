@@ -1,7 +1,11 @@
 package runners
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,7 +14,9 @@ import (
 
 	"github.com/sunil-saini/isec/internal/execx"
 	"github.com/sunil-saini/isec/internal/findings"
+	"github.com/sunil-saini/isec/internal/paths"
 	"github.com/sunil-saini/isec/internal/repo"
+	"github.com/sunil-saini/isec/internal/sonar"
 	"github.com/sunil-saini/isec/internal/tools"
 )
 
@@ -19,10 +25,10 @@ func TestRegistry(t *testing.T) {
 	for _, r := range All() {
 		names = append(names, r.Name)
 	}
-	if strings.Join(names, ",") != "gitleaks,sonar,trivy-fs,govulncheck,trivy-image,grype" {
+	if strings.Join(names, ",") != "gitleaks,sonar,trivy-fs,grype-fs,govulncheck,trivy-image,grype" {
 		t.Errorf("All = %v", names)
 	}
-	if len(Images()) != 4 {
+	if len(Images()) != 5 {
 		t.Errorf("Images = %v", Images())
 	}
 }
@@ -254,7 +260,7 @@ func TestGrype(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t, true)
 	fakeExec(t, func(c call) (execx.Result, error) {
-		if c.tool() == tools.Grype {
+		if c.tool() == tools.Grype && !c.has("update") {
 			if !c.has("docker-archive:/w/image.tar") || !c.has("GRYPE_DB_UPDATE_URL=https://grype.anchore.io/databases") {
 				t.Errorf("args = %v", c.args)
 			}
@@ -267,11 +273,127 @@ func TestGrype(t *testing.T) {
 		}
 		return ok()
 	})
-	fs, _, err := runGrype(ctx, e)
+	fs, _, err := Grype.Run(ctx, e)
 	if err != nil || len(fs) != 2 || fs[0].Fixed != "2" || fs[1].Fixed != "" || fs[0].Target != "img:local" || fs[0].Severity != findings.High {
 		t.Fatalf("%+v %v", fs, err)
 	}
-	failsCleanly(t, tools.Grype, runGrype)
+	failsCleanly(t, tools.Grype, Grype.Run)
+	failsCleanly(t, tools.Grype, GrypeFS.Run)
+}
+
+func TestGrypeFS(t *testing.T) {
+	match := func(id, title, cwe, name, purl, path string) map[string]any {
+		return map[string]any{"vulnerability": map[string]any{"id": id, "severity": "Critical", "description": title, "cwes": []any{map[string]string{"cwe": cwe}}},
+			"artifact": map[string]any{"name": name, "version": "1", "purl": purl, "locations": []any{map[string]string{"path": path}}}}
+	}
+	fakeExec(t, func(c call) (execx.Result, error) {
+		if c.tool() == tools.Grype && !c.has("update") {
+			writeJSON(t, c.after("--file"), map[string]any{"matches": []any{
+				match("GHSA-1", "Malware in chalk", "", "chalk", "pkg:npm/chalk@1", "/web/package-lock.json"),
+				match("GHSA-2", "debug contains malware", "CWE-506", "debug", "pkg:npm/debug@1", "/web/package-lock.json"),
+				match("GHSA-3", "Lets attackers run malicious code in the browser", "", "core", "pkg:maven/org.x/core@1", "/pom.xml"),
+				match("GHSA-4", "", "", "stdlib", "pkg:golang/stdlib@1", "/bin/tool"),
+			}})
+		}
+		return ok()
+	})
+	fs, _, err := GrypeFS.Run(context.Background(), newEnv(t, true))
+	if err != nil || len(fs) != 3 {
+		t.Fatalf("%+v %v", fs, err)
+	}
+	if !fs[0].Malicious || fs[0].Target != "web/package-lock.json" || !fs[1].Malicious || fs[2].Malicious || fs[2].Package != "org.x:core" {
+		t.Errorf("%+v", fs)
+	}
+}
+
+// TestScansAreSandboxed: a container gets the repo or a network, never both, and nothing
+// but git touches the repo outside a container.
+func TestScansAreSandboxed(t *testing.T) {
+	fastTasks(t)
+	newSonarAPI(t, true)
+	fakeVulnDB(t)
+	e := newEnv(t, true)
+	e.Repo.Kinds[repo.Java] = true
+	f := fakeExec(t, scannerOK(t, e, 0))
+	for _, r := range All() {
+		_, _, _ = r.Run(context.Background(), e)
+	}
+	scanned := map[string]bool{}
+	for _, c := range f.calls {
+		switch {
+		case c.name == "docker" && c.args[0] == "run" && c.sees(e):
+			scanned[c.tool()] = true
+			checkSandbox(t, e, c)
+		case c.name != "docker" && c.name != "git" && strings.HasPrefix(c.dir, e.Repo.Root):
+			t.Errorf("runs in the repo outside a container: %s %v", c.name, c.args)
+		}
+	}
+	for _, img := range Images() {
+		if !scanned[img] {
+			t.Errorf("not checked: %s", img)
+		}
+	}
+}
+
+// sees: the container is given the repo, its reports or its image.
+func (c call) sees(e *Env) bool {
+	line := strings.Join(c.args, " ")
+	return slices.ContainsFunc([]string{e.Repo.Root, e.Work, e.Images[0].Tar}, func(p string) bool { return strings.Contains(line, p) })
+}
+
+func checkSandbox(t *testing.T, e *Env, c call) {
+	t.Helper()
+	if network := c.after("--network"); network != "none" && network != sonar.Network {
+		t.Errorf("has the repo and a network: %v", c.args)
+	}
+	if !c.has(e.Repo.Root + ":" + e.Repo.Root + ":ro") {
+		t.Errorf("can change the repo: %v", c.args)
+	}
+}
+
+func fakeVulnDB(t *testing.T) {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	w, _ := z.Create("index/modules.json")
+	_, _ = w.Write([]byte("[]"))
+	_ = z.Close()
+	serveVulnDB(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(b.Bytes()) })
+}
+
+func serveVulnDB(t *testing.T, h http.HandlerFunc) {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	old := vulnDBURL
+	vulnDBURL = srv.URL
+	t.Cleanup(func() { vulnDBURL = old; srv.Close() })
+}
+
+func TestVulnDB(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	for name, h := range map[string]http.HandlerFunc{
+		"status":  func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", http.StatusBadGateway) },
+		"not zip": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("hello")) },
+	} {
+		serveVulnDB(t, h)
+		if _, err := vulnDB(ctx); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	fakeVulnDB(t)
+	stale := filepath.Join(paths.Cache(), "go", "db", "2020-01-01")
+	if err := os.MkdirAll(stale, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	first, err := vulnDB(ctx)
+	if err != nil || exists(stale) {
+		t.Fatalf("%v, old copy kept: %v", err, exists(stale))
+	}
+	vulnDBURL = "http://127.0.0.1:1"
+	if again, err := vulnDB(ctx); err != nil || again != first {
+		t.Errorf("downloaded twice in a day: %q %v", again, err)
+	}
 }
 
 func trivyResults() map[string]any {
@@ -292,7 +414,7 @@ func TestTrivy(t *testing.T) {
 		t.Fatal(err)
 	}
 	fakeExec(t, func(c call) (execx.Result, error) {
-		if c.tool() == tools.Trivy {
+		if c.tool() == tools.Trivy && c.has("--offline-scan") {
 			if c.after("--ignorefile") != ".trivyignore" || c.after("--config") != "/dev/null" {
 				t.Errorf("args = %v", c.args)
 			}
@@ -323,9 +445,14 @@ func TestGovulncheckRun(t *testing.T) {
 	e.Repo.GoModules = []string{".", "tools", "broken"}
 	stream := `{"osv":{"id":"GO-1","summary":"s"}}
 {"finding":{"osv":"GO-1","trace":[{"module":"stdlib","version":"v1.27.3","function":"Parse"}]}}
+{"finding":{"osv":"GO-1","trace":[{"module":"example.com/m","version":"v1.0.0","function":"Parse"}]}}
 `
+	fakeVulnDB(t)
 	fakeExec(t, func(c call) (execx.Result, error) {
-		switch filepath.Base(c.dir) {
+		if c.tool() != tools.Go || c.has("install") {
+			return ok()
+		}
+		switch filepath.Base(lastAfter(c, "-w")) {
 		case "tools":
 			return execx.Result{Code: 3, Stdout: []byte(stream)}, nil
 		case "broken":
@@ -334,7 +461,7 @@ func TestGovulncheckRun(t *testing.T) {
 		return execx.Result{}, nil
 	})
 	fs, _, err := runGovulncheck(ctx, e)
-	if len(fs) != 1 || !fs[0].Advisory || !strings.HasPrefix(fs[0].Message, "[local Go toolchain]") || fs[0].Target != filepath.Join("tools", "go.mod") {
+	if len(fs) != 1 || fs[0].Package != "example.com/m" || fs[0].Target != filepath.Join("tools", "go.mod") {
 		t.Errorf("findings = %+v", fs)
 	}
 	if err == nil || !strings.Contains(err.Error(), "broken") {
@@ -348,6 +475,37 @@ func TestGovulncheckRun(t *testing.T) {
 	if _, _, err := runGovulncheck(ctx, e); err == nil {
 		t.Error("exec failure: no error")
 	}
+}
+
+func TestGovulncheckHints(t *testing.T) {
+	fakeVulnDB(t)
+	e := newEnv(t, true)
+	for stderr, want := range map[string]string{
+		"module lookup disabled by GOPROXY=off":                                            "go mod download",
+		"go.mod requires go >= 1.99 (running go 1.27.5; GOTOOLCHAIN=local)":                "upgrade isec",
+		"errors:\n\nmain.go:2:8: missing go.sum entry\n\nFor details, see\nhttps://go.dev": ": main.go:2:8: missing go.sum entry",
+	} {
+		fakeExec(t, func(c call) (execx.Result, error) {
+			if c.has("install") || c.tool() != tools.Go {
+				return ok()
+			}
+			return execx.Result{Code: 1, Stderr: []byte(stderr)}, nil
+		})
+		if _, _, err := runGovulncheck(context.Background(), e); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", stderr, err)
+		}
+	}
+}
+
+// lastAfter: docker uses the last of a repeated flag.
+func lastAfter(c call, flag string) string {
+	v := ""
+	for i, a := range c.args[:len(c.args)-1] {
+		if a == flag {
+			v = c.args[i+1]
+		}
+	}
+	return v
 }
 
 func TestTrivyMaven(t *testing.T) {
@@ -367,21 +525,50 @@ func TestTrivyMaven(t *testing.T) {
 		t.Fatal(err)
 	}
 	m2, _ = filepath.EvalSymlinks(m2)
+	log := ""
 	fakeExec(t, func(c call) (execx.Result, error) {
-		if c.tool() != tools.Trivy {
+		if c.tool() != tools.Trivy || !c.has("--offline-scan") {
 			return ok()
 		}
-		if !c.has(m2+":/cache/home/.m2/repository:ro") || !c.has("--disable-telemetry") {
+		if !c.has(m2 + ":/cache/home/.m2/repository:ro") {
 			t.Errorf("args = %v", c.args)
 		}
-		if !c.has("--offline-scan") {
-			return execx.Result{Code: 1, Stderr: []byte("Retry-After: 1800")}, nil
-		}
 		writeJSON(t, c.after("--output"), trivyResults())
+		return execx.Result{Stderr: []byte(log)}, nil
+	})
+	resolving := "DEBUG	[pom] Resolving...	group_id=\"a\"\n"
+	missing := "DEBUG	[pom] Repository error	err=\"a:b:1 was not found in local/remote repositories\"\n"
+	for _, c := range []struct {
+		log, note string
+		fails     bool
+	}{
+		{resolving, "", false},
+		{strings.Repeat(resolving, 9) + missing + missing, "1 Maven package not in ~/.m2", false},
+		{resolving + missing, "", true},
+	} {
+		log = c.log
+		fs, note, err := TrivyFS.Run(context.Background(), e)
+		if len(fs) != 3 || !strings.HasPrefix(note, c.note) || c.note == "" && note != "" || (err != nil) != c.fails {
+			t.Errorf("%q: %d findings, %q, %v", c.log, len(fs), note, err)
+		}
+	}
+}
+
+func TestTrivyJavaDB(t *testing.T) {
+	have := false
+	f := fakeExec(t, func(c call) (execx.Result, error) {
+		if c.has("--download-java-db-only") {
+			have = true
+		}
+		if c.has("--offline-scan") {
+			if !have {
+				return execx.Result{Code: 1, Stderr: []byte("FATAL Unable to initialize the Java DB")}, nil
+			}
+			writeJSON(t, c.after("--output"), trivyResults())
+		}
 		return ok()
 	})
-	fs, _, err := TrivyFS.Run(context.Background(), e)
-	if len(fs) != 3 || err == nil || !strings.Contains(err.Error(), "Retry-After") || !strings.Contains(err.Error(), "may be incomplete") {
-		t.Errorf("%d findings, %v", len(fs), err)
+	if fs, _, err := TrivyImage.Run(context.Background(), newEnv(t, true)); err != nil || len(fs) != 3 || f.count(tools.Trivy) != 4 {
+		t.Errorf("%d findings, %v, %d runs", len(fs), err, f.count(tools.Trivy))
 	}
 }

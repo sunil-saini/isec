@@ -27,7 +27,7 @@ var composeFile = strings.NewReplacer("SONARQUBE_IMAGE", tools.SonarQube, "POSTG
 
 const (
 	Project = "isec-sonar"
-	Network = Project + "_default"
+	Network = Project + "_scan"
 
 	tokenFile    = "token"
 	passwordFile = "admin-password"
@@ -101,6 +101,10 @@ func Up(ctx context.Context, log io.Writer) (string, error) {
 		fmt.Fprintln(log, "  · sonar: starting local SonarQube (first start pulls images, takes a few minutes)")
 	}
 	started := status != "up" || outdated
+	if !started && !isolated(ctx) {
+		fmt.Fprintln(log, "  · sonar: restarting the local SonarQube without internet access, keeping its analyses")
+		started = true
+	}
 	if started {
 		if err := start(ctx, log); err != nil {
 			return "", err
@@ -116,6 +120,12 @@ func Up(ctx context.Context, log io.Writer) (string, error) {
 		}
 	}
 	return tok, useFullProfiles(ctx, tok)
+}
+
+// isolated: a server started by isec 0.1.2 or older has no scan network yet.
+func isolated(ctx context.Context) bool {
+	res, err := execx.Run(ctx, "", "docker", "network", "inspect", Network)
+	return err == nil && res.Code == 0
 }
 
 func start(ctx context.Context, log io.Writer) error {

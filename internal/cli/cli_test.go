@@ -16,7 +16,7 @@ func TestRunVersionAndDefaults(t *testing.T) {
 	if run(context.Background(), []string{"fix"}, streams{out: &out, err: &out}) != 2 || !strings.Contains(out.String(), "/isec:fix") {
 		t.Errorf("fix: %q", out.String())
 	}
-	if len(scannerNames()) != 6 {
+	if len(scannerNames()) != 7 {
 		t.Errorf("names = %v", scannerNames())
 	}
 	o, dir, err := parse(nil, &out)

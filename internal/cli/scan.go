@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/sunil-saini/isec/internal/execx"
 	"github.com/sunil-saini/isec/internal/findings"
 	"github.com/sunil-saini/isec/internal/paths"
 	"github.com/sunil-saini/isec/internal/repo"
@@ -111,7 +110,7 @@ func (s *session) selected() []runners.Runner {
 }
 
 // runAll runs the repo scanners concurrently; the image ones wait for the build, and the
-// build waits for gitleaks and trivy-fs, which share RepoMount with it and are quick.
+// build waits for gitleaks, trivy-fs and grype-fs, which share RepoMount with it and are quick.
 func (s *session) runAll(ctx context.Context) {
 	var wg, repoScans sync.WaitGroup
 	var imageRunners []runners.Runner
@@ -120,7 +119,7 @@ func (s *session) runAll(ctx context.Context) {
 			imageRunners = append(imageRunners, rn)
 			continue
 		}
-		mounts := rn.Name == runners.Gitleaks.Name || rn.Name == runners.TrivyFS.Name
+		mounts := rn.Name == runners.Gitleaks.Name || rn.Name == runners.TrivyFS.Name || rn.Name == runners.GrypeFS.Name
 		if mounts {
 			repoScans.Add(1)
 		}
@@ -138,10 +137,6 @@ func (s *session) runAll(ctx context.Context) {
 func (s *session) run(ctx context.Context, rn runners.Runner) {
 	if reason := rn.Skip(s.env); reason != "" {
 		s.record(findings.Status{Tool: rn.Name, State: findings.Skipped, Detail: reason}, nil)
-		return
-	}
-	if rn.Bin != "" && !execx.Have(rn.Bin) {
-		s.record(findings.Status{Tool: rn.Name, State: findings.Skipped, Detail: rn.Bin + " not installed (isec doctor)"}, nil)
 		return
 	}
 	start := s.progress.start(rn.Name)

@@ -34,6 +34,21 @@ func imageRunner(name string, seen *string) runners.Runner {
 	}
 }
 
+func TestNoBuildWithMaliciousPackage(t *testing.T) {
+	root := newRepo(t)
+	var seen string
+	bad := fakeRunner("grype-fs", findings.Finding{Tool: "grype", Category: findings.Vuln, Severity: findings.Critical, Rule: "GHSA-1", Package: "chalk", Version: "5.6.1", Target: "package-lock.json", Malicious: true})
+	broken := fakeRunner("grype-fs")
+	broken.Run = func(context.Context, *runners.Env) ([]findings.Finding, string, error) { return nil, "", errBoom }
+	for want, rn := range map[string]runners.Runner{"malicious package chalk 5.6.1": bad, "can't be ruled out": broken} {
+		useRunners(t, rn, imageRunner("grype", &seen))
+		f := fakeExec(t)
+		if _, out, _ := scanIn(t, root, "--full"); f.ran("build") || seen != "" || !strings.Contains(strings.Join(strings.Fields(out), " "), want) {
+			t.Errorf("%s: built %v\n%s", want, f.ran("build"), out)
+		}
+	}
+}
+
 func TestScanImageOptions(t *testing.T) {
 	root := newRepo(t)
 	var seen string

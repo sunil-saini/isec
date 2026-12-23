@@ -69,8 +69,8 @@ func scope(r *repo.Repo, full bool, in []findings.Finding) []findings.Finding {
 	return out
 }
 
-// downgradeUncalled: when govulncheck ran, a Go module vuln from trivy that govulncheck
-// didn't find called is real but not reachable, so it stops blocking. That holds only for the
+// downgradeUncalled: when govulncheck ran, a Go module vuln that only other scanners
+// report is real but not reachable, so it stops blocking. That holds only for the
 // modules govulncheck read.
 func downgradeUncalled(st map[string]findings.Status, fs []findings.Finding, modules []string) string {
 	if st[runners.Govulncheck.Name].State != findings.Ran {
@@ -80,7 +80,8 @@ func downgradeUncalled(st map[string]findings.Status, fs []findings.Finding, mod
 	n := 0
 	for i := range fs {
 		f := &fs[i]
-		if f.Tool == "trivy" && f.Category == findings.Vuln && filepath.Base(f.Target) == "go.mod" && slices.Contains(modules, filepath.Dir(f.Target)) && f.Blocking && !called[f.Rule] {
+		if f.Category == findings.Vuln && f.Blocking && !f.Malicious && filepath.Base(f.Target) == "go.mod" && slices.Contains(modules, filepath.Dir(f.Target)) &&
+			!slices.ContainsFunc(append([]string{f.Rule}, f.Aliases...), func(id string) bool { return called[id] }) {
 			f.Blocking = false
 			f.Message = "[not called] " + f.Message
 			n++

@@ -78,7 +78,7 @@ func fakeExec(t *testing.T, fn func(c call) (execx.Result, error)) *fake {
 		return fn(c)
 	}
 	pullMu.Lock()
-	pulled = map[string]bool{}
+	pulled, updated = map[string]bool{}, map[string]bool{}
 	pullMu.Unlock()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Cleanup(func() { execx.Run = orig })

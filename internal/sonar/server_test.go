@@ -110,20 +110,46 @@ func TestComposeFile(t *testing.T) {
 			t.Errorf("compose.yaml doesn't use %s", image)
 		}
 	}
+	for _, want := range []string{"dns: 127.0.0.1\n", "  scan:\n    internal: true\n", "SONAR_TELEMETRY_ENABLE: \"false\"", "SONAR_UPDATECENTER_ACTIVATE: \"false\""} {
+		if !strings.Contains(composeFile, want) {
+			t.Errorf("SonarQube could reach the internet: compose.yaml lacks %q", want)
+		}
+	}
 }
 
 func TestUpAlreadyRunning(t *testing.T) {
 	newAPI(t)
-	calls := fakeExec(t, func(string, []string) (execx.Result, error) { return execx.Result{}, errBoom })
+	calls := fakeExec(t, func(string, []string) (execx.Result, error) { return execx.Result{}, nil })
 	if err := writeState(tokenFile, "squ_0"); err != nil {
 		t.Fatal(err)
 	}
 	tok, err := Up(context.Background(), &bytes.Buffer{})
-	if err != nil || tok != "squ_0" || len(*calls) != 0 {
+	if err != nil || tok != "squ_0" || composed(*calls) {
 		t.Errorf("tok %q err %v calls %v", tok, err, *calls)
 	}
 	if Status(context.Background()) != "up" {
 		t.Error("status not up")
+	}
+}
+
+func composed(calls [][]string) bool {
+	return slices.ContainsFunc(calls, func(c []string) bool { return slices.Contains(c, "compose") })
+}
+
+func TestUpIsolatesOldServer(t *testing.T) {
+	quick(t)
+	newAPI(t)
+	calls := fakeExec(t, func(_ string, args []string) (execx.Result, error) {
+		if args[0] == "network" {
+			return execx.Result{Code: 1}, nil
+		}
+		return execx.Result{}, nil
+	})
+	if err := writeState(tokenFile, "squ_0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Up(context.Background(), &bytes.Buffer{}); err != nil || !composed(*calls) {
+		t.Errorf("err %v calls %v", err, *calls)
 	}
 }
 
@@ -147,7 +173,7 @@ func TestUpMovesOldServer(t *testing.T) {
 			}
 			var log bytes.Buffer
 			tok, err := Up(context.Background(), &log)
-			if err != nil || tok != "squ_0" || (len(*calls) > 0) != moves || strings.Contains(log.String(), "moving the local SonarQube") != moves {
+			if err != nil || tok != "squ_0" || composed(*calls) != moves || strings.Contains(log.String(), "moving the local SonarQube") != moves {
 				t.Errorf("tok %q err %v calls %v log %s", tok, err, *calls, log.String())
 			}
 		})

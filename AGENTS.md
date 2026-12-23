@@ -31,6 +31,7 @@ ISEC_PLUGIN_SOURCE=$PWD isec plugin install claude
 - **Scans change nothing:** reports and caches go to `~/.cache/isec`, settings to `~/.config/isec`
 - **Tests run offline:** fake Docker and other programs through `execx.Run`
 - **Pinned versions:** scanners, SonarQube and Postgres are all in `internal/tools/tools.go`, images with their digest
+- **A repo or a network, never both:** whatever reads a repo runs in a container without internet access, and data updates run without the repo
 - **Scanned repos are untrusted:** their config must not redirect a scanner, and their text goes through `findings.Clean` before printing
 - **Keep the `.claude-plugin` name:** Claude Code, Codex and Antigravity all look for it
 - **Commit titles** start with `feat:`, `fix:`, `docs:` or `chore:`

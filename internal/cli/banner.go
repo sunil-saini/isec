@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sunil-saini/isec/internal/execx"
 	"github.com/sunil-saini/isec/internal/findings"
 	"github.com/sunil-saini/isec/internal/repo"
 )
@@ -30,7 +29,7 @@ func (s *session) banner() {
 			if !s.opts.noImage && s.env.Docker && (s.opts.image != "" || len(s.toBuild()) > 0) {
 				planned = append(planned, rn.Name)
 			}
-		case rn.Skip(s.env) == "" && (rn.Bin == "" || execx.Have(rn.Bin)):
+		case rn.Skip(s.env) == "":
 			planned = append(planned, rn.Name)
 		}
 	}

@@ -32,7 +32,6 @@ type Image struct {
 
 type Runner struct {
 	Name string
-	Bin  string // host binary it needs besides docker; empty = none
 	// Skip returns a reason when the runner doesn't apply to this repo.
 	Skip func(*Env) string
 	Run  func(context.Context, *Env) ([]findings.Finding, string, error)
@@ -44,7 +43,7 @@ func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 // All in run order; image runners go last since they wait for the build.
 func All() []Runner {
-	return []Runner{Gitleaks, Sonar, TrivyFS, Govulncheck, TrivyImage, Grype}
+	return []Runner{Gitleaks, Sonar, TrivyFS, GrypeFS, Govulncheck, TrivyImage, Grype}
 }
 
 func needDocker(e *Env) string {

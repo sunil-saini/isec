@@ -14,6 +14,7 @@ const (
 	// A new major version can't read the old data: everyone would need isec sonar purge.
 	Postgres = "postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
 
-	// Run with go run, so it needs no install and reuses the host's Go module auth.
+	// Runs go test and govulncheck. Projects that need a newer Go can't be read, so keep it the newest.
+	Go          = "golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a"
 	Govulncheck = "golang.org/x/vuln/cmd/govulncheck@v1.11.0"
 )

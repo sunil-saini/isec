@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sunil-saini/isec/internal/execx"
 	"github.com/sunil-saini/isec/internal/findings"
 	"github.com/sunil-saini/isec/internal/repo"
 	"github.com/sunil-saini/isec/internal/runners"
@@ -109,14 +108,11 @@ func TestScanStates(t *testing.T) {
 	failing.Run = func(context.Context, *runners.Env) ([]findings.Finding, string, error) { return nil, "", errBoom }
 	skipped := fakeRunner("gitleaks")
 	skipped.Skip = func(*runners.Env) string { return "not today" }
-	needsBin := fakeRunner("govulncheck")
-	needsBin.Bin = "go"
-	useRunners(t, skipped, failing, needsBin, fakeRunner("sonar"))
+	useRunners(t, skipped, failing, fakeRunner("sonar"))
 
-	execx.LookPath = func(string) (string, error) { return "", errBoom }
 	code, out, _ := scanIn(t, root, "--full", "--skip", "sonar")
-	if code != 2 || !strings.Contains(out, "✗ trivy-fs     failed") || !strings.Contains(out, "not today") ||
-		!strings.Contains(out, "go not installed") || strings.Contains(out, "did sonar") || !strings.Contains(out, "1 scanner failed") {
+	if code != 2 || !strings.Contains(out, "✗ trivy-fs  failed") || !strings.Contains(out, "not today") ||
+		strings.Contains(out, "did sonar") || !strings.Contains(out, "1 scanner failed") {
 		t.Errorf("code %d:\n%s", code, out)
 	}
 	code, out, _ = scanIn(t, root, "--full", "--only", "sonar")
