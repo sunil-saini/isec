@@ -165,6 +165,29 @@ To accept a finding, add it to the scanner's own ignore file in the repo: `.gitl
 
 </details>
 
+<details>
+<summary><b>Other scanners considered</b></summary>
+
+Tried in December 2026 on a few repos, mostly Go with some Python and React:
+
+| Scanner | Why it was left out |
+|---|---|
+| [Semgrep](https://github.com/semgrep/semgrep) | mostly repeated Trivy, plus some false positives |
+| [gosec](https://github.com/securego/gosec) | almost only noise and false positives on command-line tools |
+| [Bandit](https://github.com/PyCQA/bandit) | only minor notes and false positives |
+| [TruffleHog](https://github.com/trufflesecurity/trufflehog) | nothing real beyond gitleaks |
+| [ZAP](https://github.com/zaproxy/zaproxy) | found real gaps, but needs a running app; worth running separately on web apps |
+
+Not tried, as they cover the same ground:
+
+| Scanner | Overlaps with |
+|---|---|
+| [Checkov](https://github.com/bridgecrewio/checkov), [KICS](https://github.com/Checkmarx/kics), [kube-linter](https://github.com/stackrox/kube-linter) | Trivy's configuration checks |
+| [Hadolint](https://github.com/hadolint/hadolint) | Trivy and SonarQube on Dockerfiles |
+| [OSV-Scanner](https://github.com/google/osv-scanner), [npm audit](https://github.com/npm/cli), [Retire.js](https://github.com/RetireJS/retire.js), [Snyk](https://github.com/snyk/cli) | Trivy, Grype and govulncheck on dependencies |
+
+</details>
+
 ## Local SonarQube
 
 One server at `http://localhost:19731` serves every repo. `isec` starts it when needed.
