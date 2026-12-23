@@ -56,7 +56,7 @@ func Exec(ctx context.Context, dir string, name string, args ...string) (Result,
 
 // Shell runs a script on the user's terminal, so it can show progress and ask questions.
 func Shell(ctx context.Context, script string, in io.Reader, out, err io.Writer) error {
-	cmd := exec.CommandContext(ctx, "sh", "-c", script)
+	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", script)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, err
 	return cmd.Run()
 }
