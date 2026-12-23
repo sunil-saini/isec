@@ -14,7 +14,7 @@ die() { echo "isec install: $*" >&2; exit 1; }
 
 latest() {
   # The redirect target names the tag, and unlike the API it isn't rate limited.
-  url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
+  url=$(curl --proto '=https' -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
     die "cannot reach github.com/$REPO"
   case "$url" in
     */releases/tag/*) echo "${url##*/}" ;;
@@ -51,8 +51,8 @@ main() {
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   echo "downloading isec $tag ($os/$arch)"
-  curl -fsSL "$base/$archive" -o "$tmp/$archive" || die "download failed: $base/$archive"
-  curl -fsSL "$base/checksums.txt" -o "$tmp/checksums.txt" || die "download failed: $base/checksums.txt"
+  curl --proto '=https' -fsSL "$base/$archive" -o "$tmp/$archive" || die "download failed: $base/$archive"
+  curl --proto '=https' -fsSL "$base/checksums.txt" -o "$tmp/checksums.txt" || die "download failed: $base/checksums.txt"
   want=$(awk -v f="$archive" '$2 == f { print $1 }' "$tmp/checksums.txt")
   [ -n "$want" ] && [ "$want" = "$(sha256 "$tmp/$archive")" ] || die "checksum mismatch for $archive"
 

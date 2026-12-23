@@ -59,11 +59,11 @@ outdated() {
         newest=$(tags "${ref%:*}" 2>/dev/null | sed 's/^tags://' | grep -Ex "$form" | sort -V | tail -n 1) || newest=""
         ;;
     esac
-    if [ -z "$newest" ]; then
+    if [[ -z "$newest" ]]; then
       echo "  ? $name $current: could not look up the newest version"
       found=1
-    elif [ "$newest" != "$current" ] && [ "$(printf '%s\n%s\n' "$current" "$newest" | sort -V | tail -n 1)" = "$newest" ]; then
-      if [ "$name" = Postgres ]; then
+    elif [[ "$newest" != "$current" ]] && [[ "$(printf '%s\n%s\n' "$current" "$newest" | sort -V | tail -n 1)" = "$newest" ]]; then
+      if [[ "$name" = Postgres ]]; then
         echo "  · Postgres $newest is out; stay on $current until SonarQube supports it (moving needs a purge)"
         continue
       fi
@@ -78,7 +78,7 @@ outdated() {
   return "$found"
 }
 
-if [ "${1:-}" = outdated ]; then
+if [[ "${1:-}" = outdated ]]; then
   outdated && echo "every version in $PINS is the newest"
   exit 0
 fi
@@ -86,11 +86,11 @@ fi
 for tool in gh git go docker goreleaser; do
   command -v "$tool" >/dev/null || die "$tool is not installed"
 done
-[ "$(git branch --show-current)" = main ] || die "switch to main first"
-[ -z "$(git status --porcelain)" ] || die "commit or stash the local changes first"
+[[ "$(git branch --show-current)" = main ]] || die "switch to main first"
+[[ -z "$(git status --porcelain)" ]] || die "commit or stash the local changes first"
 git fetch --quiet --tags origin main
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main differs from origin/main; pull or push first"
-[ "$(gh repo view "$REPO" --json visibility --jq .visibility)" = PUBLIC ] || die "$REPO is private, so nobody could download the release"
+[[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]] || die "main differs from origin/main; pull or push first"
+[[ "$(gh repo view "$REPO" --json visibility --jq .visibility)" = PUBLIC ]] || die "$REPO is private, so nobody could download the release"
 GITHUB_TOKEN=$(gh auth token) || die "log in first: gh auth login"
 export GITHUB_TOKEN
 
@@ -102,18 +102,18 @@ publish() {
 }
 
 latest=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
-if [ "${1:-}" = publish ]; then
+if [[ "${1:-}" = publish ]]; then
   tag=$(git describe --exact-match --tags 2>/dev/null) || die "the current commit has no release tag"
   publish "$tag"
   exit
 fi
-if [ -z "$latest" ]; then
+if [[ -z "$latest" ]]; then
   version=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' "$MANIFEST")
   echo "first release: v$version"
 else
   current=${latest#v}
   kind=${1:-}
-  if [ -z "$kind" ]; then
+  if [[ -z "$kind" ]]; then
     echo "current version: $latest"
     for k in patch minor major; do echo "  $k: v$(bump "$current" "$k")"; done
     read -r -p "patch, minor or major? " kind || true
@@ -125,7 +125,7 @@ tag="v$version"
 step "scanner versions"
 if ! outdated; then
   read -r -p "Release $tag with these versions anyway? [y/N] " answer || true
-  [ "$answer" = y ] || die "stopped; upgrade them in $PINS"
+  [[ "$answer" = y ]] || die "stopped; upgrade them in $PINS"
 fi
 
 step "tests"
@@ -139,7 +139,7 @@ goreleaser build --snapshot --clean
 
 echo
 read -r -p "Publish $tag to GitHub and Homebrew? [y/N] " answer || true
-[ "$answer" = y ] || die "cancelled; nothing was published"
+[[ "$answer" = y ]] || die "cancelled; nothing was published"
 
 # Agents only offer a plugin update when this version changes.
 sed -i.bak "s/\"version\": \".*\"/\"version\": \"$version\"/" "$MANIFEST" && rm "$MANIFEST.bak"
