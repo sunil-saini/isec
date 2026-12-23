@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/sunil-saini/isec/internal/findings"
@@ -110,7 +111,7 @@ func (s *session) selected() []runners.Runner {
 }
 
 // runAll runs the repo scanners concurrently; the image ones wait for the build, and the
-// build waits for gitleaks, trivy-fs and grype-fs, which share RepoMount with it and are quick.
+// build waits for gitleaks, trivy-fs, grype-fs and zizmor, which share RepoMount with it and are quick.
 func (s *session) runAll(ctx context.Context) {
 	var wg, repoScans sync.WaitGroup
 	var imageRunners []runners.Runner
@@ -119,7 +120,7 @@ func (s *session) runAll(ctx context.Context) {
 			imageRunners = append(imageRunners, rn)
 			continue
 		}
-		mounts := rn.Name == runners.Gitleaks.Name || rn.Name == runners.TrivyFS.Name || rn.Name == runners.GrypeFS.Name
+		mounts := slices.Contains([]string{runners.Gitleaks.Name, runners.TrivyFS.Name, runners.GrypeFS.Name, runners.Zizmor.Name}, rn.Name)
 		if mounts {
 			repoScans.Add(1)
 		}

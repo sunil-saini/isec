@@ -59,7 +59,7 @@ const (
 	Code      Category = "code"      // SonarQube issue
 	Hotspot   Category = "hotspot"   // SonarQube security hotspot to review
 	Vuln      Category = "vuln"      // dependency, image or binary vulnerability
-	Misconfig Category = "misconfig" // Dockerfile / Terraform / Kubernetes check
+	Misconfig Category = "misconfig" // Dockerfile / Terraform / Kubernetes / GitHub Actions check
 )
 
 type Finding struct {

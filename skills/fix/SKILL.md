@@ -1,6 +1,6 @@
 ---
 name: fix
-description: Fix the security and quality issues isec finds in the current project (gitleaks, SonarQube, Trivy, Grype, govulncheck), scanning again until it is clean. Use before raising a PR, or when asked to fix secret, vulnerability, misconfiguration or SonarQube findings. To only look, use the scan skill.
+description: Fix the security and quality issues isec finds in the current project (gitleaks, SonarQube, Trivy, Grype, zizmor, govulncheck), scanning again until it is clean. Use before raising a PR, or when asked to fix secret, vulnerability, misconfiguration or SonarQube findings. To only look, use the scan skill.
 ---
 
 # Fix what isec finds
@@ -56,8 +56,11 @@ Each finding has `category`, `severity`, `tool`, `rule`, `message`, `file`/`line
 - No fixed version in the distro yet → propose an entry in `.trivyignore.yaml` (with `expired_at` and `statement`) and `.grype.yaml`, and add it only after the user agrees
 - `[not called]` in the message: govulncheck found no call to the vulnerable code; it doesn't block, mention it
 
-**misconfig** (Dockerfile, Terraform, Kubernetes)
+**misconfig** (Dockerfile, Terraform, Kubernetes, GitHub Actions)
 - Fix the resource as the rule asks
+- `template-injection` in a workflow: pass the value through `env:` and use it as `"$NAME"` in the script. Start with values outsiders write, such as comments, titles and branch names
+- `dangerous-triggers`: don't just change the trigger, which can break the workflow; explain who can start it and what secrets it has, and ask
+- A false positive in a workflow: propose a `# zizmor: ignore[<rule>]` comment on the line, and add it only after the user agrees
 - When the setting is intentional, explain and propose an ignore with its reason; add it only after the user agrees
 
 ## 3. Re-run

@@ -1,6 +1,6 @@
 ---
 name: scan
-description: Scan the current project with isec (gitleaks, SonarQube, Trivy, Grype, govulncheck) and explain what it finds, without changing anything. Use when asked to scan or check a project for secrets, vulnerabilities, misconfigurations or code issues. To fix them as well, use the fix skill.
+description: Scan the current project with isec (gitleaks, SonarQube, Trivy, Grype, zizmor, govulncheck) and explain what it finds, without changing anything. Use when asked to scan or check a project for secrets, vulnerabilities, misconfigurations or code issues. To fix them as well, use the fix skill.
 ---
 
 # Scan with isec and explain the result

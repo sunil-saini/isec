@@ -12,19 +12,25 @@ import (
 type Kind string
 
 const (
-	Go        Kind = "go"
-	Python    Kind = "python"
-	Java      Kind = "java"
-	Docker    Kind = "docker"
-	Terraform Kind = "terraform"
-	K8s       Kind = "k8s"
-	Salt      Kind = "salt"
-	RPM       Kind = "rpm"
+	Go            Kind = "go"
+	Python        Kind = "python"
+	Java          Kind = "java"
+	Docker        Kind = "docker"
+	Terraform     Kind = "terraform"
+	K8s           Kind = "k8s"
+	Salt          Kind = "salt"
+	RPM           Kind = "rpm"
+	GitHubActions Kind = "github-actions"
 )
 
 var skipDirs = map[string]bool{".git": true, "vendor": true, "node_modules": true, ".terraform": true, ".venv": true, "venv": true, "testdata": true}
 
 var k8sKind = regexp.MustCompile(`(?m)^kind:\s*(Deployment|StatefulSet|DaemonSet|CronJob|Job|Pod|Service|Ingress|HTTPRoute)\b`)
+
+var (
+	actionRuns = regexp.MustCompile(`\bruns["']?\s*:`)
+	notComment = regexp.MustCompile(`(?m)^\s*[^\s#]`)
+)
 
 func (r *Repo) detect() {
 	_ = filepath.WalkDir(r.Root, func(p string, d fs.DirEntry, err error) error {
@@ -61,6 +67,9 @@ func (r *Repo) classify(p, rel, name string) {
 		if kindOf(name) == Java && !slices.Contains(r.JavaModules, dir) {
 			r.JavaModules = append(r.JavaModules, dir)
 		}
+	case isWorkflow(p, rel):
+		r.Kinds[GitHubActions] = true
+		r.Workflows = append(r.Workflows, filepath.ToSlash(rel))
 	case !r.Kinds[K8s] && (strings.HasSuffix(name, ".yaml") || strings.HasSuffix(name, ".yml")):
 		r.Kinds[K8s] = k8sManifest(p)
 	}
@@ -82,6 +91,21 @@ func kindOf(name string) Kind {
 		return RPM
 	}
 	return ""
+}
+
+// isWorkflow: a workflow that is all comments is switched off, and other tools have an
+// action.yml too, but only GitHub's says what it runs.
+func isWorkflow(p, rel string) bool {
+	dir, name := filepath.Split(filepath.ToSlash(rel))
+	switch {
+	case dir == ".github/workflows/" && (strings.HasSuffix(name, ".yml") || strings.HasSuffix(name, ".yaml")):
+		b, err := os.ReadFile(p)
+		return err != nil || notComment.Match(b)
+	case name == "action.yml" || name == "action.yaml":
+		b, err := os.ReadFile(p)
+		return err != nil || actionRuns.Match(b)
+	}
+	return false
 }
 
 func k8sManifest(p string) bool {

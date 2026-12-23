@@ -339,7 +339,7 @@ func TestJavaScannerArgs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	args := strings.Join(scannerArgs(e, "k", "/h"), " ")
+	args := strings.Join(scannerArgs(e, "k", "/h", sonarFilters{}), " ")
 	for _, want := range []string{"-Dsonar.java.binaries=target/classes,api/build/classes/java/main", "**/src/test/**"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("missing %s in %s", want, args)

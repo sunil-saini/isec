@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +34,10 @@ var (
 )
 
 func runSonar(ctx context.Context, e *Env) ([]findings.Finding, string, error) {
+	filters, err := readSonarFilters(e.Repo.Root)
+	if err != nil {
+		return nil, "", err
+	}
 	tok, err := sonar.Up(ctx, e.Log)
 	if err != nil {
 		return nil, "", err
@@ -46,7 +51,7 @@ func runSonar(ctx context.Context, e *Env) ([]findings.Finding, string, error) {
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, "", err
 	}
-	if err := runScanner(ctx, e, tok, scannerArgs(e, key, home)); err != nil {
+	if err := runScanner(ctx, e, tok, scannerArgs(e, key, home, filters)); err != nil {
 		return nil, "", err
 	}
 	if err := waitTask(ctx, filepath.Join(scanwork, "report-task.txt")); err != nil {
@@ -59,8 +64,10 @@ func runSonar(ctx context.Context, e *Env) ([]findings.Finding, string, error) {
 		return fs, "", err
 	}
 	detail := sonarSummary(ctx, e, key)
-	if testNote != "" {
-		detail += " · " + testNote
+	for _, note := range []string{testNote, filters.note()} {
+		if note != "" {
+			detail += " · " + note
+		}
 	}
 	return fs, detail, nil
 }
@@ -86,23 +93,27 @@ func runScanner(ctx context.Context, e *Env, tok string, args []string) error {
 	return fmt.Errorf("sonar-scanner: %s", execx.Tail(append(res.Stdout, res.Stderr...), 4))
 }
 
-func scannerArgs(e *Env, key, home string) []string {
+func scannerArgs(e *Env, key, home string, filters sonarFilters) []string {
 	tests := testGlobs(e.Repo)
+	skip := slices.Concat(tests, []string{"**/vendor/**", "**/node_modules/**", "**/testdata/**", "**/.terraform/**", "**/.venv/**", "**/venv/**"}, filters.skip)
 	args := append([]string{"run", "--rm", "--name", scannerName(key), "--network", sonar.Network,
 		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		"-v", e.Work + ":/scanwork", "-v", home + ":/sonarhome",
 		"-e", "SONAR_HOST_URL=http://sonarqube:9000", "-e", "SONAR_TOKEN", "-e", "SONAR_USER_HOME=/sonarhome",
 	}, repoMounts(e)...)
 	args = append(args, tools.SonarScanner,
-		// The repo's own sonar-project.properties could send the token through a proxy
+		// The rest of the repo's sonar-project.properties is for its team's server, and could send the token through a proxy
 		"-Dproject.settings=/dev/null",
 		"-Dsonar.projectKey="+key, "-Dsonar.projectName="+e.Repo.Name,
 		"-Dsonar.sources=.", "-Dsonar.tests=.",
-		"-Dsonar.exclusions="+strings.Join(append(tests, "**/vendor/**", "**/node_modules/**", "**/testdata/**", "**/.terraform/**", "**/.venv/**", "**/venv/**"), ","),
+		"-Dsonar.exclusions="+strings.Join(skip, ","),
 		"-Dsonar.test.inclusions="+strings.Join(tests, ","),
 		"-Dsonar.working.directory=/scanwork/scannerwork",
 		"-Dsonar.sourceEncoding=UTF-8", "-Dsonar.log.level=WARN",
 	)
+	if len(filters.only) > 0 {
+		args = append(args, "-Dsonar.inclusions="+strings.Join(filters.only, ","))
+	}
 	if e.Repo.NoGit {
 		args = append(args, "-Dsonar.scm.disabled=true")
 	} else {

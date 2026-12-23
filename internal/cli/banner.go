@@ -10,7 +10,7 @@ import (
 	"github.com/sunil-saini/isec/internal/repo"
 )
 
-var kindNames = map[string]string{"go": "Go", "python": "Python", "java": "Java", "docker": "Docker", "terraform": "Terraform", "k8s": "Kubernetes", "salt": "Salt", "rpm": "RPM"}
+var kindNames = map[string]string{"go": "Go", "python": "Python", "java": "Java", "docker": "Docker", "terraform": "Terraform", "k8s": "Kubernetes", "salt": "Salt", "rpm": "RPM", "github-actions": "GitHub Actions"}
 
 // banner says up front what isec made of the repo and which scanners that leads to.
 func (s *session) banner() {
