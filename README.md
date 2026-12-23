@@ -10,7 +10,7 @@ One command checks any project folder for leaked secrets, vulnerable dependencie
 
 ![Runs on macOS and Linux](https://img.shields.io/badge/runs_on-macOS_%7C_Linux-57606a?style=flat-square) ![Works with Claude Code, Codex and Antigravity](https://img.shields.io/badge/works_with-Claude_Code_%7C_Codex_%7C_Antigravity-8957e5?style=flat-square)
 
-[Install](#install) · [Upgrade](#upgrade) · [Scan](#scan) · [Fix with AI agents](#fix-with-ai-agents) · [Push hook](#scan-before-every-push) · [What it checks](#what-it-checks) · [SonarQube](#local-sonarqube)
+[What it covers](#what-it-covers) · [Install](#install) · [Upgrade](#upgrade) · [Scan](#scan) · [Fix with AI agents](#fix-with-ai-agents) · [Push hook](#scan-before-every-push) · [Scanners](#scanners) · [SonarQube](#local-sonarqube)
 
 <img src="docs/scan.svg" width="780" alt="isec finds a leaked GitHub token, an empty function and a vulnerable package, then fails the scan">
 
@@ -27,6 +27,18 @@ One command checks any project folder for leaked secrets, vulnerable dependencie
 
 > [!IMPORTANT]
 > Scans run locally and only report: `isec` never uploads code, findings or images, and never changes the repo it scans.
+
+## What it covers
+
+| | Languages and files |
+|---|---|
+| **Secrets** | any text file, and git history |
+| **Bugs and code smells** | Go, Java, Kotlin, Python, Jupyter notebooks, JavaScript, TypeScript, PHP, HTML, CSS, XML |
+| **Vulnerable dependencies** | Go, Java and Kotlin (Maven, Gradle), Python (pip, Poetry, Pipenv, uv), JavaScript (npm, Yarn, pnpm), PHP, Ruby, Rust, .NET, Swift, Dart, Elixir |
+| **Risky configuration** | Dockerfile, Kubernetes, Helm, Terraform, CloudFormation, Azure Resource Manager, Ansible |
+| **Docker images** | system packages and the dependencies inside |
+
+Dependencies are read from the lockfile, or from `go.mod`, `requirements.txt` and `pom.xml`.
 
 ## Install
 
@@ -127,13 +139,13 @@ Blocking findings stop the push; `git push --no-verify` skips the scan once. Run
 
 </details>
 
-## What it checks
+## Scanners
 
 | Scanner | Runs on | Finds |
 |---|---|---|
 | gitleaks | every repo | secrets in files and commits |
 | SonarQube | every repo | bugs, code smells and security hotspots; test coverage for Go |
-| Trivy | every repo | vulnerable dependencies; Dockerfile, Terraform and Kubernetes misconfigurations |
+| Trivy | every repo | vulnerable dependencies and risky configuration |
 | govulncheck | Go repos | vulnerable Go code that is actually called |
 | Trivy and Grype | each `Dockerfile` in the repo | vulnerable packages in the built image |
 
