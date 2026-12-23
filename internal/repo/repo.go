@@ -26,6 +26,7 @@ type Repo struct {
 	GoModules   []string // dirs with go.mod, relative to Root
 	Dockerfiles []string // files named Dockerfile, relative to Root
 	JavaModules []string // dirs with a Maven or Gradle build file, relative to Root
+	Workflows   []string // GitHub Actions workflows and action definitions, relative to Root
 	Changed     map[string][]Span
 }
 
@@ -43,7 +44,7 @@ func (r *Repo) Has(k Kind) bool { return r.Kinds[k] }
 
 func (r *Repo) KindList() []string {
 	var out []string
-	for _, k := range []Kind{Go, Python, Java, Docker, Terraform, K8s, Salt, RPM} {
+	for _, k := range []Kind{Go, Python, Java, Docker, Terraform, K8s, Salt, RPM, GitHubActions} {
 		if r.Kinds[k] {
 			out = append(out, string(k))
 		}
@@ -81,22 +82,25 @@ func Open(ctx context.Context, dir string) (*Repo, error) {
 	return r, nil
 }
 
-// dropIgnored leaves out Dockerfiles git ignores, such as those in another worktree or a
+// dropIgnored leaves out Dockerfiles and workflows git ignores, such as those in another worktree or a
 // downloaded copy inside the repo.
 func (r *Repo) dropIgnored(ctx context.Context) {
-	if len(r.Dockerfiles) == 0 {
+	files := slices.Concat(r.Dockerfiles, r.Workflows)
+	if len(files) == 0 {
 		return
 	}
-	out, err := gitOut(ctx, r.Root, append([]string{"--literal-pathspecs", "ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--"}, r.Dockerfiles...)...)
+	out, err := gitOut(ctx, r.Root, append([]string{"--literal-pathspecs", "ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--"}, files...)...)
 	if err != nil {
 		return
 	}
 	ignored := strings.FieldsFunc(out, func(c rune) bool { return c == 0 })
-	r.Dockerfiles = slices.DeleteFunc(r.Dockerfiles, func(f string) bool {
+	isIgnored := func(f string) bool {
 		return slices.ContainsFunc(ignored, func(i string) bool {
 			return i == f || strings.HasSuffix(i, "/") && strings.HasPrefix(f, i) // a nested repo is listed as its folder
 		})
-	})
+	}
+	r.Dockerfiles = slices.DeleteFunc(r.Dockerfiles, isIgnored)
+	r.Workflows = slices.DeleteFunc(r.Workflows, isIgnored)
 }
 
 func folder(dir string) (string, error) {

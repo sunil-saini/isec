@@ -25,10 +25,10 @@ func TestRegistry(t *testing.T) {
 	for _, r := range All() {
 		names = append(names, r.Name)
 	}
-	if strings.Join(names, ",") != "gitleaks,sonar,trivy-fs,grype-fs,govulncheck,trivy-image,grype" {
+	if strings.Join(names, ",") != "gitleaks,sonar,trivy-fs,grype-fs,zizmor,govulncheck,trivy-image,grype" {
 		t.Errorf("All = %v", names)
 	}
-	if len(Images()) != 5 {
+	if len(Images()) != 6 {
 		t.Errorf("Images = %v", Images())
 	}
 }
@@ -37,6 +37,9 @@ func TestSkips(t *testing.T) {
 	e := newEnv(t, true)
 	if needDocker(e) != "" || needImage(e) != "" || Govulncheck.Skip(e) != "" {
 		t.Error("skipped with docker, image and go.mod")
+	}
+	if Zizmor.Skip(e) != "" || Zizmor.Skip(&Env{Repo: &repo.Repo{}, Docker: true}) == "" {
+		t.Error("zizmor should run only with a workflow")
 	}
 	e.Images = nil
 	if needImage(e) == "" {

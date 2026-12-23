@@ -16,7 +16,7 @@ import (
 
 // Images are the scanners that run in Docker.
 func Images() []string {
-	return []string{tools.Trivy, tools.Grype, tools.Gitleaks, tools.SonarScanner, tools.Go}
+	return []string{tools.Trivy, tools.Grype, tools.Gitleaks, tools.Zizmor, tools.SonarScanner, tools.Go}
 }
 
 // container runs a scanner image against the repo, without a network: a scanner that looked

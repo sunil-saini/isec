@@ -43,7 +43,7 @@ func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 // All in run order; image runners go last since they wait for the build.
 func All() []Runner {
-	return []Runner{Gitleaks, Sonar, TrivyFS, GrypeFS, Govulncheck, TrivyImage, Grype}
+	return []Runner{Gitleaks, Sonar, TrivyFS, GrypeFS, Zizmor, Govulncheck, TrivyImage, Grype}
 }
 
 func needDocker(e *Env) string {

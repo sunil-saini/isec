@@ -103,7 +103,7 @@ func newEnv(t *testing.T, full bool) *Env {
 	root := t.TempDir()
 	return &Env{
 		Repo: &repo.Repo{Root: root, Name: "my repo", Base: "origin/main", Kinds: map[repo.Kind]bool{repo.Go: true},
-			GoModules: []string{"."}, Changed: map[string][]repo.Span{}},
+			GoModules: []string{"."}, Workflows: []string{".github/workflows/ci.yml"}, Changed: map[string][]repo.Span{}},
 		Full: full, Work: t.TempDir(), Docker: true, Log: io.Discard,
 		Images: []Image{{Name: "img:local", Tar: "/w/image.tar"}},
 	}

@@ -54,13 +54,20 @@ func newRepo(t *testing.T) string {
 		"api/build.gradle":          "",
 		"k8s/notes.yaml":            "a: b\n",
 		"k8s/deploy.yml":            "kind: Deployment\n",
+		".github/workflows/ci.yml":  "on: push\n",
+		".github/workflows/off.yml": "# on: push\n\n",
+		".github/workflows/x.md":    "on: push\n",
+		"act/action.yaml":           "name: a\nruns:\n  using: composite\n",
+		"other/action.yml":          "- debug: hi\n",
+		"cache/action.yml":          "runs:\n",
 		"vendor/v/go.mod":           "module v\n",
 		"a/b/c/d/e/f/go.mod":        "module deep\n",
 		"node_modules/x/Dockerfile": "",
 	} {
 		put(t, root, rel, body)
 	}
-	git(t, root, "add", ".")
+	git(t, root, "add", ".", ":!cache")
+	put(t, root, ".git/info/exclude", "cache/\n")
 	git(t, root, "commit", "-q", "-m", "init")
 	return root
 }
@@ -74,11 +81,14 @@ func TestOpenDetects(t *testing.T) {
 	if r.Root != root || r.Name != filepath.Base(root) {
 		t.Errorf("root %s name %s", r.Root, r.Name)
 	}
-	if got := r.KindList(); !slices.Equal(got, []string{"go", "python", "java", "docker", "terraform", "k8s", "salt", "rpm"}) {
+	if got := r.KindList(); !slices.Equal(got, []string{"go", "python", "java", "docker", "terraform", "k8s", "salt", "rpm", "github-actions"}) {
 		t.Errorf("kinds = %v", got)
 	}
 	if !slices.Equal(r.JavaModules, []string{"api"}) {
 		t.Errorf("Java modules = %v", r.JavaModules)
+	}
+	if !slices.Equal(r.Workflows, []string{".github/workflows/ci.yml", "act/action.yaml"}) {
+		t.Errorf("workflows = %v", r.Workflows)
 	}
 	slices.Sort(r.GoModules)
 	if !slices.Equal(r.GoModules, []string{".", "tools"}) {
