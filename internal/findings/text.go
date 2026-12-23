@@ -170,8 +170,10 @@ func (r *Report) Text(out io.Writer, all bool) {
 			rest = append(rest, f)
 		}
 	}
-	writeFindings(w, st, "Blocking", blocking)
-	writeFindings(w, st, "Not blocking", rest)
+	if writeFindings(w, st, "Blocking", blocking, all) {
+		p.Extra = append(p.Extra, "Long lists are shortened: --all or the saved report shows everything")
+	}
+	writeFindings(w, st, "Not blocking", rest, all)
 	if len(p.Extra) > 0 {
 		fmt.Fprintln(w)
 		for _, n := range p.Extra {
@@ -281,78 +283,6 @@ func toolLine(st Style, t Status) (mark, summary, detail string) {
 		return st.Yellow("!"), st.Yellow(Plural(t.Count, "finding")) + st.Dim(", none blocking"), t.Detail
 	}
 	return st.Green("✓"), st.Green("clean"), t.Detail
-}
-
-// group is one rule's report by one tool: the same advisory hitting several packages or
-// lines is shown once with each location under it.
-type group struct {
-	head Finding
-	locs []Finding
-}
-
-func groupFindings(fs []Finding) []group {
-	idx := map[string]int{}
-	var out []group
-	for _, f := range fs {
-		k := strings.Join([]string{f.Tool, f.Rule, string(f.Severity), f.Message}, "\x00")
-		if i, ok := idx[k]; ok {
-			out[i].locs = append(out[i].locs, f)
-			continue
-		}
-		idx[k] = len(out)
-		out = append(out, group{head: f, locs: []Finding{f}})
-	}
-	return out
-}
-
-func writeFindings(w io.Writer, st Style, title string, fs []Finding) {
-	if len(fs) == 0 {
-		return
-	}
-	section(w, title, fmt.Sprintf("· %d", len(fs)))
-	for i, g := range groupFindings(fs) {
-		if i > 0 {
-			fmt.Fprintln(w)
-		}
-		h := g.head
-		gutter := "  " + st.sevText(h.Severity, "│") + " "
-		fmt.Fprintf(w, "  %s %s %s\n", st.sevBadge(h.Severity), st.Bold(h.Rule), st.Dim("· "+h.Tool))
-		if strings.TrimSpace(h.Message) != "" {
-			for _, l := range wrap(h.Message, textWidth()-6) {
-				fmt.Fprintln(w, gutter+l)
-			}
-		}
-		for _, l := range locations(st, g.locs) {
-			fmt.Fprintln(w, gutter+"  "+l)
-		}
-	}
-}
-
-func locations(st Style, fs []Finding) []string {
-	pkgW, verW := 0, 0
-	for _, f := range fs {
-		if f.Package != "" {
-			pkgW = max(pkgW, utf8.RuneCountInString(f.Package))
-			verW = max(verW, utf8.RuneCountInString(f.Version))
-		}
-	}
-	var out []string
-	for _, f := range fs {
-		if f.Package == "" {
-			out = append(out, st.Cyan(f.Location()))
-			continue
-		}
-		fix := st.Green("→ " + f.Fixed)
-		if f.Fixed == "" {
-			fix = st.Dim("no fix yet")
-		}
-		line := st.Cyan(pad(f.Package, pkgW)) + "  " + pad(f.Version, verW) + "  " + fix
-		if f.Target != "" {
-			line += st.Dim("  in " + f.Target)
-		}
-		out = append(out, line)
-	}
-	return out
 }
 
 // visible is the width of s on screen, without its colour codes.

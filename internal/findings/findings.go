@@ -186,7 +186,7 @@ func (f *Finding) merge(o Finding) {
 	f.Advisory = f.Advisory && o.Advisory
 	f.Changed = f.Changed || o.Changed
 	f.Tool = join(f.Tool, o.Tool, "+")
-	f.Target = join(f.Target, o.Target, ", ")
+	f.Target = joinTargets(f.Target, o.Target)
 	for _, s := range o.Sources {
 		if !slices.Contains(f.Sources, s) {
 			f.Sources = append(slices.Clone(f.Sources), s)
@@ -212,6 +212,24 @@ func (f *Finding) setIDs(ids []string) {
 	f.Aliases = slices.DeleteFunc(slices.Compact(ids), func(id string) bool { return id == f.Rule })
 }
 
+// ImageFrom starts the Target of an image isec built, followed by its Dockerfile.
+const ImageFrom = "image from "
+
+// joinTargets puts files first: that is where a fix goes, and the image follows from it.
+func joinTargets(a, b string) string {
+	parts := strings.Split(join(a, b, ", "), ", ")
+	parts = slices.DeleteFunc(parts, func(p string) bool { return p == "" })
+	var files, images []string
+	for _, p := range parts {
+		if strings.HasPrefix(p, ImageFrom) {
+			images = append(images, p)
+		} else {
+			files = append(files, p)
+		}
+	}
+	return strings.Join(append(files, images...), ", ")
+}
+
 // join adds the parts of b that a lacks.
 func join(a, b, sep string) string {
 	parts := strings.Split(a, sep)
@@ -223,6 +241,9 @@ func join(a, b, sep string) string {
 	return strings.Join(parts, sep)
 }
 
+// byRisk orders findings of the same severity.
+var byRisk = []Category{Secret, Vuln, Misconfig, Hotspot, Code}
+
 func Sort(fs []Finding) {
 	slices.SortStableFunc(fs, func(a, b Finding) int {
 		if a.Blocking != b.Blocking {
@@ -233,6 +254,7 @@ func Sort(fs []Finding) {
 		}
 		return cmp.Or(
 			cmp.Compare(b.Severity.rank(), a.Severity.rank()),
+			cmp.Compare(slices.Index(byRisk, a.Category), slices.Index(byRisk, b.Category)),
 			cmp.Compare(a.Tool, b.Tool),
 			cmp.Compare(a.File, b.File),
 			cmp.Compare(a.Line, b.Line),

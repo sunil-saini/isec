@@ -41,7 +41,7 @@ func TestScanFull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seen != "isec/"+r.ID()+":local" || !f.ran("save") {
+	if seen != "image from Dockerfile" || !f.ran("save") {
 		t.Errorf("image %q, calls %v", seen, f.calls)
 	}
 	if !slices.ContainsFunc(f.calls, func(c []string) bool { return slices.Contains(c, "--no-cache") }) {

@@ -114,13 +114,13 @@ func TestScanEveryDockerfile(t *testing.T) {
 
 	f := fakeExec(t)
 	scanIn(t, root, "--full")
-	if n := strings.Count(seen, "isec/"); n != 3 || !strings.Contains(seen, ":local-api") || !strings.Contains(seen, ":local-web") {
+	if seen != "image from Dockerfile image from api/Dockerfile image from web/Dockerfile" {
 		t.Errorf("--full scanned %q", seen)
 	}
 
 	put(t, root, "web/package.json", "{}\n")
 	_, out, _ := scanIn(t, root, "--base", "main")
-	if !strings.HasSuffix(strings.Fields(seen)[0], ":local") || !strings.Contains(seen, ":local-web") || strings.Contains(seen, "api") || !strings.Contains(out, "1 unchanged image") {
+	if seen != "image from Dockerfile image from web/Dockerfile" || !strings.Contains(out, "1 unchanged image") {
 		t.Errorf("web changed, scanned %q:\n%s", seen, out)
 	}
 

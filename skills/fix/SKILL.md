@@ -24,7 +24,7 @@ isec scan --json --full     # the whole repo, when asked to clean it up
 - Exit code: `0` clean, `1` blocking findings, `2` a scanner failed (read its `detail`)
 - The first run starts a local SonarQube in Docker; it can take a few minutes
 
-Each finding has `category`, `severity`, `tool`, `rule`, `message`, `file`/`line` or `package`/`version`/`fixed`/`target`, and `blocking`. A problem found by several tools or in several places is listed once, with all of them in `tool` and `target`. Work on `blocking: true` first; mention the others only in the summary.
+Each finding has `category`, `severity`, `tool`, `rule`, `message`, `file`/`line` or `package`/`version`/`fixed`/`target`, and `blocking`. A problem found by several tools or in several places is listed once, with all of them in `tool` and `target`; `image from <Dockerfile>` is an image isec built. Work on `blocking: true` first; mention the others only in the summary.
 
 ## 2. Fix, by category
 

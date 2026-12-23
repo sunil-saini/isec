@@ -95,7 +95,7 @@ func (s *session) prepareImages(ctx context.Context) {
 		return
 	}
 	if s.opts.image != "" {
-		if err := s.addImage(ctx, s.opts.image); err != nil {
+		if err := s.addImage(ctx, s.opts.image, s.opts.image); err != nil {
 			s.record(findings.Status{Tool: dockerBuild, State: findings.Errored, Detail: err.Error()}, nil)
 		}
 		return
@@ -108,13 +108,13 @@ func (s *session) prepareImages(ctx context.Context) {
 	for _, df := range files {
 		tag, err := build(ctx, s.repo, df, s.opts.full, s.progress)
 		if err == nil {
-			err = s.addImage(ctx, tag)
+			err = s.addImage(ctx, tag, findings.ImageFrom+filepath.ToSlash(df))
 		}
 		if err != nil {
 			failed = append(failed, df+": "+err.Error())
 			continue
 		}
-		built = append(built, tag)
+		built = append(built, filepath.ToSlash(df))
 	}
 	st := findings.Status{Tool: dockerBuild, State: findings.Ran, Detail: strings.Join(built, ", ")}
 	if len(failed) > 0 {
@@ -126,12 +126,13 @@ func (s *session) prepareImages(ctx context.Context) {
 	s.record(st, nil)
 }
 
-func (s *session) addImage(ctx context.Context, image string) error {
+// addImage: name is what the report calls the image.
+func (s *session) addImage(ctx context.Context, image, name string) error {
 	tar := filepath.Join(s.env.Work, fmt.Sprintf("image-%d.tar", len(s.env.Images)))
 	if err := save(ctx, image, tar); err != nil {
 		return err
 	}
-	s.env.Images = append(s.env.Images, runners.Image{Name: image, Tar: tar})
+	s.env.Images = append(s.env.Images, runners.Image{Name: name, Tar: tar})
 	return nil
 }
 
