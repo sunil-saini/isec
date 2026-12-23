@@ -4,7 +4,7 @@
 
 **Catch security issues locally, fix them with AI agents, push safer code**
 
-One command checks any project folder for leaked secrets, vulnerable dependencies, bugs and risky configuration, while the code is still local and easy to fix.
+One command checks any project folder for leaked secrets, vulnerable dependencies, bugs and risky configuration, before the code is pushed.
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2ea043?style=flat-square)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/sunil-saini/isec/total?style=flat-square)](https://github.com/sunil-saini/isec/releases) [![Quality gate](https://sonarqube.us/api/project_badges/measure?project=sunil-saini_isec&metric=alert_status)](https://sonarqube.us/dashboard?id=sunil-saini_isec) [![Coverage](https://sonarqube.us/api/project_badges/measure?project=sunil-saini_isec&metric=coverage)](https://sonarqube.us/dashboard?id=sunil-saini_isec)
 
@@ -26,7 +26,7 @@ One command checks any project folder for leaked secrets, vulnerable dependencie
 | One report from every scanner that fits the project | The agent fixes what blocks and scans again | An optional hook stops a push with blocking findings |
 
 > [!IMPORTANT]
-> **Scanners have no internet access**, so they can't send out code, findings or package names. Only [building a Dockerfile](#what-it-covers) goes online with the project's files. Scans never change the repo.
+> **Scanners run in containers without internet access**, so they can't send out code, findings or package names. Only [building a Dockerfile](#what-it-covers) uses the internet. Scans never change the repo.
 
 ## What it covers
 
@@ -117,7 +117,7 @@ isec scan --json             # report as JSON
 `isec --help` lists every flag. Reports are saved in `~/.cache/isec/reports`.
 
 > [!WARNING]
-> Outside a git repo the whole folder is scanned, including local files such as `.env`, and Go tests don't run.
+> Outside a git repo, the whole folder is scanned, even `.env`, and Go tests don't run.
 
 <details>
 <summary><b>What a branch scan and a full scan cover</b></summary>
@@ -139,10 +139,10 @@ isec scan --json             # report as JSON
 | Secret | always |
 | SonarQube issue or hotspot | always |
 | Malicious package | always |
-| Vulnerability | when HIGH or CRITICAL and a fix exists, unless it is in Go code that is never called |
+| Vulnerability | when HIGH or CRITICAL with a fix, except in Go code that is never called |
 | Misconfiguration or unsafe GitHub Actions | when HIGH or CRITICAL, except actions not pinned to a commit |
 
-To accept a finding, add it to the scanner's own ignore file in the repo: `.gitleaksignore`, `.trivyignore.yaml`, `.grype.yaml` or `zizmor.yml`.
+To accept a finding, add it to the scanner's ignore file: `.gitleaksignore`, `.trivyignore.yaml`, `.grype.yaml` or `zizmor.yml`.
 
 From `sonar-project.properties`, only `sonar.inclusions` and `sonar.exclusions` are used; `trivy.yaml` is ignored.
 
@@ -152,7 +152,7 @@ From `sonar-project.properties`, only `sonar.inclusions` and `sonar.exclusions` 
 
 ## Fix with AI agents
 
-`isec plugin install` asks which agents to set up; `isec plugin install claude codex` picks them directly. Then ask the agent to "fix what isec finds", or run it directly:
+`isec plugin install` asks which agents to set up. Then ask the agent to "fix what isec finds", or run:
 
 | Agent | Only scan and explain | Scan and fix |
 |---|---|---|
@@ -168,7 +168,7 @@ isec hook install       # in the repo to protect
 isec hook uninstall
 ```
 
-Blocking findings stop the push; `git push --no-verify` skips the scan once. Run `isec scan` once first, so the first push doesn't wait for downloads.
+Blocking findings stop the push; `git push --no-verify` skips the scan once. Run `isec scan` first, so the first push doesn't wait for downloads.
 
 <details>
 <summary><b>How the hook behaves</b></summary>
@@ -193,7 +193,7 @@ isec sonar purge        # delete the server and every analysis
 
 - **Sign in** as `admin`; the password is in `~/.config/isec/sonar/admin-password`
 - **Rules**: `isec` turns on the full "Sonar way comprehensive" set, unless another default profile is chosen
-- **Going back** to an older `isec` needs `isec sonar purge` first, if its SonarQube version is older too
+- **Going back** to an `isec` with an older SonarQube needs `isec sonar purge` first
 
 </details>
 
@@ -209,7 +209,7 @@ Without Homebrew, replace the last step with `rm -rf ~/.local/bin/isec ~/.config
 
 ## Report a problem
 
-Open an [issue](https://github.com/sunil-saini/isec/issues) with what happened and the output of `isec version` and `isec doctor`.
+Open an [issue](https://github.com/sunil-saini/isec/issues) with what happened and the output of `isec doctor`.
 
 ## License
 
