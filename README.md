@@ -144,7 +144,7 @@ isec scan --json             # report as JSON
 
 To accept a finding, add it to the scanner's own ignore file in the repo: `.gitleaksignore`, `.trivyignore.yaml`, `.grype.yaml` or `zizmor.yml`.
 
-A repo's `trivy.yaml` and `sonar-project.properties` are not used, as they could redirect a scan.
+From `sonar-project.properties`, only `sonar.inclusions` and `sonar.exclusions` are used; `trivy.yaml` is ignored.
 
 **Exit codes:** `0` nothing blocking, `1` blocking findings, `2` a scanner failed or `isec` couldn't run
 

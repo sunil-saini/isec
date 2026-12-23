@@ -96,7 +96,7 @@ func TestContainer(t *testing.T) {
 func TestRepoMountsGitDir(t *testing.T) {
 	e := newEnv(t, true)
 	e.Repo.GitDir = "/main/.git"
-	for name, args := range map[string][]string{"container": repoMounts(e), "sonar": scannerArgs(e, "k", "/h")} {
+	for name, args := range map[string][]string{"container": repoMounts(e), "sonar": scannerArgs(e, "k", "/h", sonarFilters{})} {
 		if !slices.Contains(args, "/main/.git:/main/.git:ro") || !slices.Contains(args, e.Repo.Root+":"+e.Repo.Root+":ro") {
 			t.Errorf("%s: not mounted read-only: %v", name, args)
 		}
@@ -215,7 +215,7 @@ func TestPlainFolder(t *testing.T) {
 	if err != nil || len(fs) != 1 || f.count(tools.Gitleaks) != 1 || f.count("git") != 0 {
 		t.Errorf("%v %v %v", fs, err, f.calls)
 	}
-	if args := scannerArgs(e, "k", "/h"); !slices.Contains(args, "-Dsonar.scm.disabled=true") {
+	if args := scannerArgs(e, "k", "/h", sonarFilters{}); !slices.Contains(args, "-Dsonar.scm.disabled=true") {
 		t.Errorf("sonar expects git: %v", args)
 	}
 }
