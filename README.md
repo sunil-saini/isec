@@ -6,7 +6,7 @@
 
 One command checks any project folder for leaked secrets, vulnerable dependencies, bugs and risky configuration, while the code is still local and easy to fix.
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2ea043?style=flat-square)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/sunil-saini/isec/total?style=flat-square)](https://github.com/sunil-saini/isec/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2ea043?style=flat-square)](LICENSE) [![Downloads](https://img.shields.io/github/downloads/sunil-saini/isec/total?style=flat-square)](https://github.com/sunil-saini/isec/releases) [![Quality gate](https://sonarqube.us/api/project_badges/measure?project=sunil-saini_isec&metric=alert_status)](https://sonarqube.us/dashboard?id=sunil-saini_isec) [![Coverage](https://sonarqube.us/api/project_badges/measure?project=sunil-saini_isec&metric=coverage)](https://sonarqube.us/dashboard?id=sunil-saini_isec)
 
 ![Runs on macOS and Linux](https://img.shields.io/badge/runs_on-macOS_%7C_Linux-57606a?style=flat-square) ![Works with Claude Code, Codex and Antigravity](https://img.shields.io/badge/works_with-Claude_Code_%7C_Codex_%7C_Antigravity-8957e5?style=flat-square)
 
