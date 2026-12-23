@@ -11,7 +11,7 @@ import (
 	"github.com/sunil-saini/isec/internal/repo"
 )
 
-var kindNames = map[string]string{"go": "Go", "python": "Python", "docker": "Docker", "terraform": "Terraform", "k8s": "Kubernetes", "salt": "Salt", "rpm": "RPM"}
+var kindNames = map[string]string{"go": "Go", "python": "Python", "java": "Java", "docker": "Docker", "terraform": "Terraform", "k8s": "Kubernetes", "salt": "Salt", "rpm": "RPM"}
 
 // banner says up front what isec made of the repo and which scanners that leads to.
 func (s *session) banner() {
@@ -41,6 +41,8 @@ func (s *session) banner() {
 	switch {
 	case s.repo.NoGit:
 		row("scope", "whole folder "+st.Dim("(not a git repo, so no history and no tests)"))
+	case s.opts.unchanged:
+		row("scope", "whole repo "+st.Dim("(nothing changed vs "+findings.Clean(s.opts.base)+")"))
 	case s.opts.full:
 		row("scope", "whole repo "+st.Dim("(--full)"))
 	default:

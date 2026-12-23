@@ -77,7 +77,7 @@ func TestFirstAsk(t *testing.T) {
 func TestCommands(t *testing.T) {
 	const url = "https://raw.githubusercontent.com/sunil-saini/isec/v1.2.0/install.sh"
 	for exe, want := range map[string]string{
-		"/opt/homebrew/Caskroom/isec/0.1.0/isec": "brew upgrade isec && isec plugin install",
+		"/opt/homebrew/Caskroom/isec/0.1.0/isec": "brew update && brew upgrade isec && isec plugin install",
 		"/home/me/.local/bin/isec":               "curl -fsSL " + url + " | ISEC_VERSION=v1.2.0 sh",
 		"/home/me/it's/isec":                     "curl -fsSL " + url + ` | BINDIR='/home/me/it'\''s' ISEC_VERSION=v1.2.0 sh`,
 	} {

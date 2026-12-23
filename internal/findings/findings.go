@@ -94,7 +94,7 @@ func (f Finding) Location() string {
 		}
 		return v
 	}
-	return f.Target
+	return cmp.Or(f.Target, "whole project")
 }
 
 // Policy: secrets and Sonar findings always block; vulns block from HIGH when a fix exists;

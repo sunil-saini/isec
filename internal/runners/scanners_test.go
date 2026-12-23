@@ -69,7 +69,7 @@ func TestContainer(t *testing.T) {
 		return execx.Result{Stdout: []byte("hi")}, nil
 	})
 	for range 2 {
-		res, err := container(context.Background(), e, tools.Trivy, "trivy", []string{"A=1"}, "version")
+		res, err := container(context.Background(), e, tools.Trivy, "trivy", []string{"-e", "A=1"}, "version")
 		if err != nil || string(res.Stdout) != "hi" {
 			t.Fatalf("%v %v", res, err)
 		}
@@ -347,5 +347,41 @@ func TestGovulncheckRun(t *testing.T) {
 	fakeExec(t, func(call) (execx.Result, error) { return execx.Result{}, errBoom })
 	if _, _, err := runGovulncheck(ctx, e); err == nil {
 		t.Error("exec failure: no error")
+	}
+}
+
+func TestTrivyMaven(t *testing.T) {
+	e := newEnv(t, true)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	if mavenCache(e) != nil {
+		t.Error("mounted ~/.m2 without a Java project")
+	}
+	e.Repo.Kinds[repo.Java] = true
+	if mavenCache(e) != nil {
+		t.Error("mounted a missing ~/.m2")
+	}
+	m2 := filepath.Join(home, ".m2", "repository")
+	if err := os.MkdirAll(m2, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m2, _ = filepath.EvalSymlinks(m2)
+	fakeExec(t, func(c call) (execx.Result, error) {
+		if c.tool() != tools.Trivy {
+			return ok()
+		}
+		if !c.has(m2+":/cache/home/.m2/repository:ro") || !c.has("--disable-telemetry") {
+			t.Errorf("args = %v", c.args)
+		}
+		if !c.has("--offline-scan") {
+			return execx.Result{Code: 1, Stderr: []byte("Retry-After: 1800")}, nil
+		}
+		writeJSON(t, c.after("--output"), trivyResults())
+		return ok()
+	})
+	fs, _, err := TrivyFS.Run(context.Background(), e)
+	if len(fs) != 3 || err == nil || !strings.Contains(err.Error(), "Retry-After") || !strings.Contains(err.Error(), "may be incomplete") {
+		t.Errorf("%d findings, %v", len(fs), err)
 	}
 }

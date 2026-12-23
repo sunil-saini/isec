@@ -199,7 +199,9 @@ func save(ctx context.Context, image, tar string) error {
 }
 
 var imageDeps = []string{"go.mod", "go.sum", ".dockerignore", "pyproject.toml", "poetry.lock", "uv.lock",
-	"Pipfile", "Pipfile.lock", "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"}
+	"Pipfile", "Pipfile.lock", "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+	"pom.xml", "build.gradle", "build.gradle.kts", "gradle.lockfile", "libs.versions.toml",
+	"Gemfile.lock", "composer.lock", "Cargo.lock", "packages.lock.json"}
 
 // imageInputsChanged: a dependency file counts for the images built in its folder, above or
 // below it.

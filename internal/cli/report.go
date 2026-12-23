@@ -19,6 +19,9 @@ func (s *session) report() *findings.Report {
 		rep.Mode, rep.Base = findings.ModeChanged, s.opts.base
 	}
 	all := findings.Dedupe(scope(s.repo, s.opts.full, s.found))
+	if n := projectWide(s.found); n > 0 && !s.opts.full {
+		rep.Extra = append(rep.Extra, findings.Plural(n, "SonarQube issue")+" about the whole project not shown (--full lists them)")
+	}
 	if note := downgradeUncalled(s.statuses, all, s.repo.GoModules); note != "" {
 		rep.Extra = append(rep.Extra, note)
 	}
@@ -34,13 +37,24 @@ func (s *session) report() *findings.Report {
 	return rep
 }
 
+// projectWide counts the SonarQube issues that name no file, so can't be tied to a branch.
+func projectWide(fs []findings.Finding) int {
+	n := 0
+	for _, f := range fs {
+		if f.Category == findings.Code && f.File == "" {
+			n++
+		}
+	}
+	return n
+}
+
 // scope applies the gate and, in changed mode, keeps repo-anchored findings only on touched
 // lines. Vulns and image findings aren't tied to a line, so they always count.
 func scope(r *repo.Repo, full bool, in []findings.Finding) []findings.Finding {
 	var out []findings.Finding
 	for _, f := range in {
 		f.Gate()
-		anchored := f.File != "" && f.Target == "" && f.Category != findings.Secret
+		anchored := f.Target == "" && f.Category != findings.Secret && f.Category != findings.Vuln
 		if !full && anchored {
 			if !r.Touched(f.File, f.Line) {
 				continue

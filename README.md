@@ -38,7 +38,7 @@ One command checks any project folder for leaked secrets, vulnerable dependencie
 | **Risky configuration** | Dockerfile, Kubernetes, Helm, Terraform, CloudFormation, Azure Resource Manager, Ansible |
 | **Docker images** | system packages and the dependencies inside |
 
-Dependencies are read from the lockfile, or from `go.mod`, `requirements.txt` and `pom.xml`.
+Dependencies are read from the lockfile, or from `go.mod`, `requirements.txt` and `pom.xml`. Build Java projects once before scanning: indirect Maven dependencies are read from `~/.m2`, and SonarQube finds more with compiled classes.
 
 ## Install
 
@@ -65,7 +65,7 @@ Then start Docker and check the setup with `isec doctor`.
 `isec` checks for a new release once a day and offers to install it, once per release. To upgrade by hand, run the `curl` command again, or:
 
 ```sh
-brew upgrade isec && isec plugin install
+brew update && brew upgrade isec && isec plugin install
 ```
 
 The next scan moves the local SonarQube to its new version when needed, keeping its analyses.
@@ -73,7 +73,7 @@ The next scan moves the local SonarQube to its new version when needed, keeping 
 ## Scan
 
 ```sh
-isec scan                    # what the branch changed
+isec scan                    # what the branch changed; the whole repo if nothing did
 isec scan --full             # the whole repo
 isec scan --only sonar       # one scanner; --skip leaves one out
 isec scan --image app:dev    # scan this image instead of building one

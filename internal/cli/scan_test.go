@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -142,5 +143,28 @@ func TestScanSetupErrors(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", blocker)
 	if code, _, _ := scanIn(t, root, "--full"); code != 2 {
 		t.Errorf("unwritable cache: %d", code)
+	}
+}
+
+func TestUnchangedBranchScansEverything(t *testing.T) {
+	root := newRepo(t)
+	git(t, root, "commit", "-qam", "change")
+	git(t, root, "update-ref", "refs/remotes/origin/main", "HEAD")
+	fakeExec(t)
+	useRunners(t, fakeRunner("sonar", findings.Finding{Tool: "sonar", Category: findings.Code, Rule: "old", File: "a.go", Line: 3}))
+	if code, out, log := scanIn(t, root); code != 1 || !strings.Contains(out, "old") || !strings.Contains(log, "whole repo (nothing changed vs origin/main)") {
+		t.Errorf("code %d:\n%s%s", code, log, out)
+	}
+	if code, out, _ := scanIn(t, root, "--base", "origin/main"); code != 0 {
+		t.Errorf("--base: code %d:\n%s", code, out)
+	}
+	t.Chdir(root)
+	var b bytes.Buffer
+	if code := runHook(context.Background(), streams{in: strings.NewReader("refs/heads/main a refs/heads/main b\n"), out: &b, err: &b}); code != 0 {
+		t.Errorf("hook: code %d:\n%s", code, &b)
+	}
+	put(t, root, "a.go", "package x\n")
+	if _, _, log := scanIn(t, root); strings.Contains(log, "whole repo") {
+		t.Errorf("changed branch scanned everything:\n%s", log)
 	}
 }

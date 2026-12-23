@@ -50,6 +50,8 @@ func newRepo(t *testing.T) string {
 		"infra/main.tf":             "",
 		"salt/top.sls":              "",
 		"pkg.spec":                  "",
+		"api/pom.xml":               "",
+		"api/build.gradle":          "",
 		"k8s/notes.yaml":            "a: b\n",
 		"k8s/deploy.yml":            "kind: Deployment\n",
 		"vendor/v/go.mod":           "module v\n",
@@ -72,8 +74,11 @@ func TestOpenDetects(t *testing.T) {
 	if r.Root != root || r.Name != filepath.Base(root) {
 		t.Errorf("root %s name %s", r.Root, r.Name)
 	}
-	if got := r.KindList(); !slices.Equal(got, []string{"go", "python", "docker", "terraform", "k8s", "salt", "rpm"}) {
+	if got := r.KindList(); !slices.Equal(got, []string{"go", "python", "java", "docker", "terraform", "k8s", "salt", "rpm"}) {
 		t.Errorf("kinds = %v", got)
+	}
+	if !slices.Equal(r.JavaModules, []string{"api"}) {
+		t.Errorf("Java modules = %v", r.JavaModules)
 	}
 	slices.Sort(r.GoModules)
 	if !slices.Equal(r.GoModules, []string{".", "tools"}) {

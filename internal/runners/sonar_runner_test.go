@@ -266,7 +266,7 @@ func TestCoverageLabel(t *testing.T) {
 		full, noTests, goRepo, report bool
 		want                          string
 	}{
-		{goRepo: false, want: "80%"},
+		{goRepo: false, want: "not measured (only Go tests are run)"},
 		{goRepo: true, noTests: true, want: "not measured (tests not run)"},
 		{goRepo: true, full: true, want: "80%"},
 		{goRepo: true, want: "not measured (no Go package changed)"},
@@ -323,5 +323,22 @@ func TestSonarScannerFreezes(t *testing.T) {
 	}
 	if name == "" || removed != name {
 		t.Errorf("started %q, removed %q", name, removed)
+	}
+}
+
+func TestJavaScannerArgs(t *testing.T) {
+	e := newEnv(t, true)
+	e.Repo.Kinds[repo.Java] = true
+	e.Repo.JavaModules = []string{".", "api", "not-built"}
+	for _, d := range []string{"target/classes", "api/build/classes/java/main"} {
+		if err := os.MkdirAll(filepath.Join(e.Repo.Root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	args := strings.Join(scannerArgs(e, "k", "/h"), " ")
+	for _, want := range []string{"-Dsonar.java.binaries=target/classes,api/build/classes/java/main", "**/src/test/**"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("missing %s in %s", want, args)
+		}
 	}
 }

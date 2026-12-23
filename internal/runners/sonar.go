@@ -111,10 +111,28 @@ func scannerArgs(e *Env, key, home string) []string {
 			// In Java: the scanner's own git processes can freeze under emulation on Apple Silicon
 			"-Dsonar.scm.use.blame.algorithm=GIT_FILES_BLAME")
 	}
+	if dirs := javaClasses(e.Repo); len(dirs) > 0 {
+		args = append(args, "-Dsonar.java.binaries="+strings.Join(dirs, ","))
+	}
 	if cov, rep := reportPaths(e); cov != "" {
 		args = append(args, "-Dsonar.go.coverage.reportPaths="+cov, "-Dsonar.go.tests.reportPaths="+rep)
 	}
 	return args
+}
+
+// javaClasses lists the compiled classes a build left behind; with them SonarQube knows the
+// types and finds more.
+func javaClasses(r *repo.Repo) []string {
+	var out []string
+	for _, m := range r.JavaModules {
+		for _, d := range []string{"target/classes", "build/classes/java/main", "build/classes/kotlin/main"} {
+			dir := filepath.Join(m, d)
+			if exists(filepath.Join(r.Root, dir)) && !strings.Contains(dir, ",") {
+				out = append(out, dir)
+			}
+		}
+	}
+	return out
 }
 
 func testGlobs(r *repo.Repo) []string {
@@ -124,6 +142,9 @@ func testGlobs(r *repo.Repo) []string {
 	}
 	if r.Has(repo.Python) {
 		g = append(g, "**/test_*.py", "**/*_test.py", "**/tests/**", "**/conftest.py")
+	}
+	if r.Has(repo.Java) {
+		g = append(g, "**/src/test/**")
 	}
 	if len(g) == 0 {
 		g = []string{"**/*_test.*"}

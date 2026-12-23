@@ -9,6 +9,7 @@ services:
       SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
       SONAR_JDBC_USERNAME: sonar
       SONAR_JDBC_PASSWORD: sonar
+      SONAR_TELEMETRY_ENABLE: "false"
       # No mmap: Docker Desktop's VM may not allow the vm.max_map_count Elasticsearch wants
       SONAR_SEARCH_JAVAADDITIONALOPTS: -Dnode.store.allow_mmap=false
     ports:

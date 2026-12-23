@@ -112,7 +112,7 @@ func sonarSummary(ctx context.Context, e *Env, key string) string {
 func coverageLabel(e *Env, cov string) string {
 	switch {
 	case !e.Repo.Has(repo.Go):
-		return cov
+		return "not measured (only Go tests are run)"
 	case e.NoTests:
 		return "not measured (tests not run)"
 	case e.Full:

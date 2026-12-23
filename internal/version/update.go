@@ -62,7 +62,8 @@ func Update(ctx context.Context) *Release {
 // commands takes the installer from the release itself, so it installs what was offered.
 func commands(exe, home, tag string) (shown, script string) {
 	if strings.Contains(exe, "/Caskroom/") {
-		c := "brew upgrade isec && isec plugin install"
+		// Homebrew by itself refreshes its list only once a day
+		c := "brew update && brew upgrade isec && isec plugin install"
 		return c, c
 	}
 	url := "https://raw.githubusercontent.com/sunil-saini/isec/" + tag + "/install.sh"

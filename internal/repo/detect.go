@@ -14,6 +14,7 @@ type Kind string
 const (
 	Go        Kind = "go"
 	Python    Kind = "python"
+	Java      Kind = "java"
 	Docker    Kind = "docker"
 	Terraform Kind = "terraform"
 	K8s       Kind = "k8s"
@@ -53,8 +54,12 @@ func (r *Repo) classify(p, rel, name string) {
 		r.GoModules = append(r.GoModules, filepath.Dir(rel))
 	case kindOf(name) != "":
 		r.Kinds[kindOf(name)] = true
+		dir := filepath.Dir(rel)
 		if name == "Dockerfile" {
 			r.Dockerfiles = append(r.Dockerfiles, rel)
+		}
+		if kindOf(name) == Java && !slices.Contains(r.JavaModules, dir) {
+			r.JavaModules = append(r.JavaModules, dir)
 		}
 	case !r.Kinds[K8s] && (strings.HasSuffix(name, ".yaml") || strings.HasSuffix(name, ".yml")):
 		r.Kinds[K8s] = k8sManifest(p)
@@ -65,6 +70,8 @@ func kindOf(name string) Kind {
 	switch {
 	case slices.Contains([]string{"requirements.txt", "pyproject.toml", "setup.py", "Pipfile"}, name):
 		return Python
+	case slices.Contains([]string{"pom.xml", "build.gradle", "build.gradle.kts"}, name):
+		return Java
 	case name == "Dockerfile" || strings.HasSuffix(name, ".Dockerfile") || strings.HasPrefix(name, "Dockerfile."):
 		return Docker
 	case strings.HasSuffix(name, ".tf"):

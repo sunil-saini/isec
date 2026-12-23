@@ -3,10 +3,13 @@ package runners
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/sunil-saini/isec/internal/execx"
 	"github.com/sunil-saini/isec/internal/findings"
+	"github.com/sunil-saini/isec/internal/paths"
+	"github.com/sunil-saini/isec/internal/repo"
 	"github.com/sunil-saini/isec/internal/tools"
 )
 
@@ -19,6 +22,11 @@ var TrivyFS = Runner{
 		args := []string{"fs", "--scanners", "vuln,misconfig",
 			"--skip-dirs", "**/node_modules,**/vendor,**/.terraform,**/.venv,**/testdata", "."}
 		fs, err := runTrivy(ctx, e, "trivy-fs.json", args, "")
+		if err != nil && e.Repo.Has(repo.Java) && ctx.Err() == nil {
+			// Maven repositories refuse frequent requests, which would lose every other result too
+			fs, _ = runTrivy(ctx, e, "trivy-fs.json", append(args, "--offline-scan"), "")
+			err = fmt.Errorf("%w | Findings listed for trivy-fs come from an offline retry and may be incomplete", err)
+		}
 		return fs, "", err
 	},
 }
@@ -58,12 +66,30 @@ func ignoreFile(root string) []string {
 	return nil
 }
 
+// mavenCache shares the dependencies Maven already downloaded: Trivy needs them to see indirect
+// ones. Only that folder, since ~/.m2/settings.xml can hold passwords.
+func mavenCache(e *Env) []string {
+	home, err := os.UserHomeDir()
+	if err != nil || !e.Repo.Has(repo.Java) {
+		return nil
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Join(home, ".m2", "repository"))
+	if err != nil {
+		return nil
+	}
+	// Made here, or Docker would create it as root
+	if err := os.MkdirAll(filepath.Join(paths.Cache(), "trivy", "home", ".m2", "repository"), 0o700); err != nil {
+		return nil
+	}
+	return []string{"-v", dir + ":/cache/home/.m2/repository:ro"}
+}
+
 func runTrivy(ctx context.Context, e *Env, name string, args []string, image string) ([]findings.Finding, error) {
 	out := e.file(name)
 	// The repo's own trivy.yaml could name another vulnerability database, and every repo shares the cache.
-	full := append([]string{args[0], "--config", "/dev/null", "--quiet", "--cache-dir", "/cache", "--format", "json", "--output", out}, ignoreFile(e.Repo.Root)...)
+	full := append([]string{args[0], "--config", "/dev/null", "--quiet", "--disable-telemetry", "--skip-version-check", "--cache-dir", "/cache", "--format", "json", "--output", out}, ignoreFile(e.Repo.Root)...)
 	full = append(full, args[1:]...)
-	res, err := container(ctx, e, tools.Trivy, "trivy", nil, full...)
+	res, err := container(ctx, e, tools.Trivy, "trivy", mavenCache(e), full...)
 	if err != nil {
 		return nil, err
 	}

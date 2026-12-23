@@ -133,7 +133,8 @@ func runHook(ctx context.Context, c streams) int {
 		return 0
 	}
 	c.in = nil // a push shouldn't wait for an answer about updates
-	code := scan(ctx, nil, c)
+	// Naming the base keeps a push without changes from scanning, and blocking on, the whole repo
+	code := scan(ctx, []string{"--base", repo.DefaultBase(ctx, "")}, c)
 	switch {
 	case ctx.Err() != nil:
 		return 1

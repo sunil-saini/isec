@@ -10,7 +10,7 @@ description: Fix the security and quality issues isec finds in the current proje
 ## 1. Scan
 
 ```sh
-isec scan --json            # what this branch changed vs origin's default branch
+isec scan --json            # what this branch changed vs origin's default branch; the whole repo if nothing changed
 isec scan --json --full     # the whole repo, when asked to clean it up
 ```
 

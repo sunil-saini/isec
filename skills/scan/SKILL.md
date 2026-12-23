@@ -10,7 +10,7 @@ Change no files: this skill only reports.
 ## 1. Scan
 
 ```sh
-isec scan --json            # what this branch changed vs origin's default branch
+isec scan --json            # what this branch changed vs origin's default branch; the whole repo if nothing changed
 isec scan --json --full     # the whole repo, when asked for it
 ```
 
@@ -47,7 +47,7 @@ Always use this layout, also when it is clean:
 **Not blocking:** 5 medium, in `requests` and `urllib3`
 ```
 
-- First line: `PASS`, `FAIL`, or `INCOMPLETE` when a scanner failed and nothing blocks; then what was compared, or "whole repo"
+- First line: `PASS`, `FAIL`, or `INCOMPLETE` when a scanner failed and nothing blocks; then what was compared, or "whole repo" when `mode` is `full`
 - List every scanner, and `docker-build` when it failed: `✓` clean, `!` only non-blocking findings, `✗` blocking or failed, `○` skipped. Failed and skipped ones were not checked: give the reason, never call them clean
 - Blocking table: most severe first, the problem in plain words. Findings that one upgrade fixes share a row, with the highest `fixed` version
 - Leave out a part with nothing in it

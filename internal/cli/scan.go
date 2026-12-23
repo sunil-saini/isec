@@ -73,11 +73,16 @@ func newSession(ctx context.Context, o opts, dir string, log io.Writer) (*sessio
 		}
 	}
 	if !o.full {
-		if o.base == "" {
+		asked := o.base != ""
+		if !asked {
 			o.base = repo.DefaultBase(ctx, r.Root)
 		}
 		if err := r.LoadChanged(ctx, o.base); err != nil {
 			return nil, err
+		}
+		if !asked && len(r.Changed) == 0 {
+			// Comparing would check next to nothing and still say clean
+			o.full, o.unchanged = true, true
 		}
 	}
 	work := filepath.Join(paths.Cache(), "reports", r.ID())

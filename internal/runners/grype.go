@@ -12,10 +12,11 @@ import (
 // grypeEnv wins over the repo's .grype.yaml, which could name another vulnerability database:
 // every repo shares the cache.
 var grypeEnv = []string{
-	"GRYPE_DB_CACHE_DIR=/cache/db",
-	"GRYPE_DB_UPDATE_URL=https://grype.anchore.io/databases",
-	"GRYPE_DB_CA_CERT=",
-	"GRYPE_DB_AUTO_UPDATE=true",
+	"-e", "GRYPE_DB_CACHE_DIR=/cache/db",
+	"-e", "GRYPE_DB_UPDATE_URL=https://grype.anchore.io/databases",
+	"-e", "GRYPE_DB_CA_CERT=",
+	"-e", "GRYPE_DB_AUTO_UPDATE=true",
+	"-e", "GRYPE_CHECK_FOR_APP_UPDATE=false",
 }
 
 // Grype reads .grype.yaml from the repo root (its cwd) for accepted findings.

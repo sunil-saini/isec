@@ -18,8 +18,8 @@ func Images() []string { return []string{tools.Trivy, tools.Grype, tools.Gitleak
 
 // container runs a scanner image against the repo. The repo and the report dir are mounted
 // at their host paths, so paths in reports match the host; the tool's cache (vuln DBs)
-// lives in ~/.cache/isec/<cache>. Runs as the host user so files stay owned by them.
-func container(ctx context.Context, e *Env, image, cache string, env []string, args ...string) (execx.Result, error) {
+// lives in ~/.cache/isec/<cache>. flags are extra docker options. Runs as the host user so files stay owned by them.
+func container(ctx context.Context, e *Env, image, cache string, flags []string, args ...string) (execx.Result, error) {
 	cdir := filepath.Join(paths.Cache(), cache)
 	if err := os.MkdirAll(filepath.Join(cdir, "tmp"), 0o700); err != nil {
 		return execx.Result{}, err
@@ -37,10 +37,7 @@ func container(ctx context.Context, e *Env, image, cache string, env []string, a
 		// The mounted repo belongs to another uid inside some VMs; let git read it
 		"-e", "GIT_CONFIG_COUNT=1", "-e", "GIT_CONFIG_KEY_0=safe.directory", "-e", "GIT_CONFIG_VALUE_0=*",
 	}, repoMounts(e)...)
-	for _, kv := range env {
-		run = append(run, "-e", kv)
-	}
-	run = append(run, image)
+	run = append(append(run, flags...), image)
 	return execx.Run(ctx, e.Repo.Root, "docker", append(run, args...)...)
 }
 

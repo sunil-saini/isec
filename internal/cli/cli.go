@@ -18,7 +18,7 @@ const usage = `isec: catch security issues locally, fix them with AI agents, pus
 
 Usage:
   isec scan [flags] [dir]     run every scanner that applies; "isec" alone does the same
-                              (default: changes vs origin's default branch; outside a git repo: the whole folder)
+                              (default: changes vs origin's default branch; the whole repo when nothing changed)
   isec doctor                 which tools are installed, docker and SonarQube state
   isec sonar up|down|status|open|purge
   isec plugin install|uninstall [all|claude|codex|antigravity ...]

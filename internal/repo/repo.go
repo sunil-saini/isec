@@ -25,6 +25,7 @@ type Repo struct {
 	Kinds       map[Kind]bool
 	GoModules   []string // dirs with go.mod, relative to Root
 	Dockerfiles []string // files named Dockerfile, relative to Root
+	JavaModules []string // dirs with a Maven or Gradle build file, relative to Root
 	Changed     map[string][]Span
 }
 
@@ -42,7 +43,7 @@ func (r *Repo) Has(k Kind) bool { return r.Kinds[k] }
 
 func (r *Repo) KindList() []string {
 	var out []string
-	for _, k := range []Kind{Go, Python, Docker, Terraform, K8s, Salt, RPM} {
+	for _, k := range []Kind{Go, Python, Java, Docker, Terraform, K8s, Salt, RPM} {
 		if r.Kinds[k] {
 			out = append(out, string(k))
 		}

@@ -84,3 +84,15 @@ func TestScopeMarksNewDependencies(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+func TestProjectWideIssues(t *testing.T) {
+	root := newRepo(t)
+	fakeExec(t)
+	useRunners(t, fakeRunner("sonar", findings.Finding{Tool: "sonar", Category: findings.Code, Severity: findings.Low, Rule: "java:S120", Message: "Rename package"}))
+	if code, out, _ := scanIn(t, root, "--base", "main"); code != 0 || !strings.Contains(out, "1 SonarQube issue about the whole project not shown") {
+		t.Errorf("branch: code %d:\n%s", code, out)
+	}
+	if code, out, _ := scanIn(t, root, "--full"); code != 1 || !strings.Contains(out, "whole project") || strings.Contains(out, "not shown") {
+		t.Errorf("full: code %d:\n%s", code, out)
+	}
+}

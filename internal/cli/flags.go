@@ -11,6 +11,7 @@ import (
 
 type opts struct {
 	full, jsonOut, all, noTests, noImage bool
+	unchanged                            bool // full because the branch has no changes
 	base, only, skip, image, dockerfile  string
 }
 
@@ -19,8 +20,8 @@ func parse(args []string, stderr io.Writer) (opts, string, error) {
 	fl := flag.NewFlagSet("isec", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	fl.Usage = func() { fmt.Fprint(stderr, usage); fl.PrintDefaults() }
-	fl.BoolVar(&o.full, "full", false, "report everything, not only what this branch changed")
-	fl.StringVar(&o.base, "base", "", "ref to diff against (default: origin's default branch)")
+	fl.BoolVar(&o.full, "full", false, "report everything, not only what this branch changed (already so when it changed nothing)")
+	fl.StringVar(&o.base, "base", "", "compare with this ref, even when nothing changed (default: origin's default branch)")
 	fl.StringVar(&o.only, "only", "", "comma-separated scanners to run: "+strings.Join(scannerNames(), ","))
 	fl.StringVar(&o.skip, "skip", "", "comma-separated scanners to skip")
 	fl.StringVar(&o.image, "image", "", "scan this image instead of building one")
