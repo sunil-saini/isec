@@ -1,6 +1,6 @@
 {
   "name": "isec",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Catch security issues locally, fix them with AI agents, push safer code",
   "author": {
     "name": "Sunil Saini"
