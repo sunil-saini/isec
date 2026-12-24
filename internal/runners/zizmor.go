@@ -94,7 +94,7 @@ func (f zizmorFinding) finding() findings.Finding {
 		}
 		out.File, out.Line = strings.TrimPrefix(l.Symbolic.Key.Local.Path, "./"), l.Concrete.Location.Start.Row+1
 		if expr := l.expression(); expr != "" {
-			out.Message = expr + " " + l.Symbolic.Annotation
+			out.Message = expr + " " + l.Symbolic.Annotation + " (" + f.Desc + ")"
 			if outsiderText.MatchString(expr) {
 				out.Severity = findings.Critical
 			}
