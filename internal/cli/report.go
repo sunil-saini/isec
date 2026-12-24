@@ -11,10 +11,11 @@ import (
 	"github.com/sunil-saini/isec/internal/findings"
 	"github.com/sunil-saini/isec/internal/repo"
 	"github.com/sunil-saini/isec/internal/runners"
+	"github.com/sunil-saini/isec/internal/version"
 )
 
 func (s *session) report() *findings.Report {
-	rep := &findings.Report{Repo: s.repo.Name, Root: s.repo.Root, Kinds: s.repo.KindList(), Mode: findings.ModeFull}
+	rep := &findings.Report{Version: version.Number(), Repo: s.repo.Name, Root: s.repo.Root, Kinds: s.repo.KindList(), Mode: findings.ModeFull}
 	if !s.opts.full {
 		rep.Mode, rep.Base = findings.ModeChanged, s.opts.base
 	}

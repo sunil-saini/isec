@@ -27,7 +27,7 @@ type Release struct {
 }
 
 func (r *Release) String() string {
-	return "isec " + r.Tag + " is available (this is " + number() + "). Update with:\n    " + r.Command
+	return "isec " + r.Tag + " is available (this is " + Number() + "). Update with:\n    " + r.Command
 }
 
 // FirstAsk is true once per release, so a "no" is not asked again. When that can't be
@@ -43,7 +43,7 @@ func (r *Release) FirstAsk() bool {
 // Update returns nil when there is no newer release or it can't tell. Builds that aren't a
 // release never look.
 func Update(ctx context.Context) *Release {
-	current := parse(number())
+	current := parse(Number())
 	if current == nil {
 		return nil
 	}
