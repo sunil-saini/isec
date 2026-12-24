@@ -32,7 +32,7 @@ func TestZizmor(t *testing.T) {
 	if err != nil || len(fs) != 2 {
 		t.Fatalf("%+v %v", fs, err)
 	}
-	if f := fs[0]; f.Location() != ".github/workflows/ci.yml:12" || f.Severity != findings.Critical || f.Message != "github.event.comment.body may expand into code" {
+	if f := fs[0]; f.Location() != ".github/workflows/ci.yml:12" || f.Severity != findings.Critical || f.Message != "github.event.comment.body may expand into code (code injection)" {
 		t.Errorf("injection = %+v", f)
 	}
 	if f := fs[1]; f.Location() != "act/action.yml:1" || f.Severity != findings.Medium || f.Message != "unpinned action: not pinned" {
