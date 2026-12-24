@@ -296,6 +296,7 @@ type Status struct {
 }
 
 type Report struct {
+	Version  string    `json:"version"` // of isec
 	Repo     string    `json:"repo"`
 	Root     string    `json:"root"`
 	Saved    string    `json:"report,omitempty"` // file this report is saved in

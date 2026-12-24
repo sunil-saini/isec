@@ -13,6 +13,7 @@ import (
 	"github.com/sunil-saini/isec/internal/findings"
 	"github.com/sunil-saini/isec/internal/repo"
 	"github.com/sunil-saini/isec/internal/runners"
+	"github.com/sunil-saini/isec/internal/version"
 )
 
 func TestScanFull(t *testing.T) {
@@ -25,7 +26,7 @@ func TestScanFull(t *testing.T) {
 		imageRunner("trivy-image", &seen),
 	)
 	code, out, log := scanIn(t, root, "--full")
-	if !strings.Contains(log, "whole repo") || !strings.Contains(log, "scanners") {
+	if !strings.Contains(log, "isec      "+version.Number()) || !strings.Contains(log, "whole repo") || !strings.Contains(log, "scanners") {
 		t.Errorf("banner:\n%s", log)
 	}
 	if code != 1 {
@@ -48,7 +49,7 @@ func TestScanFull(t *testing.T) {
 	}
 	b, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CACHE_HOME"), "isec", "reports", r.ID(), "findings.json"))
 	var rep findings.Report
-	if err != nil || json.Unmarshal(b, &rep) != nil || len(rep.Findings) != 2 {
+	if err != nil || json.Unmarshal(b, &rep) != nil || len(rep.Findings) != 2 || rep.Version != version.Number() {
 		t.Errorf("findings.json: %v %s", err, b)
 	}
 }

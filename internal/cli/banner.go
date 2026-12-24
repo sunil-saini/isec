@@ -8,6 +8,7 @@ import (
 
 	"github.com/sunil-saini/isec/internal/findings"
 	"github.com/sunil-saini/isec/internal/repo"
+	"github.com/sunil-saini/isec/internal/version"
 )
 
 var kindNames = map[string]string{"go": "Go", "python": "Python", "java": "Java", "docker": "Docker", "terraform": "Terraform", "k8s": "Kubernetes", "salt": "Salt", "rpm": "RPM", "github-actions": "GitHub Actions"}
@@ -35,6 +36,7 @@ func (s *session) banner() {
 	}
 	row := func(k, v string) { fmt.Fprintf(s.log, "  %s  %s\n", st.Dim(fmt.Sprintf("%-8s", k)), v) }
 	fmt.Fprintln(s.log)
+	row("isec", version.Number())
 	row("repo", st.Bold(findings.Clean(s.repo.Name)))
 	row("project", st.Cyan(strings.Join(kinds, ", ")))
 	switch {

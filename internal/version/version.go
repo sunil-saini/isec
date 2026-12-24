@@ -16,8 +16,8 @@ var (
 
 var buildInfo = debug.ReadBuildInfo
 
-// number covers "go install ...@v1.2.3", which sets no ldflags: Go records the version itself.
-func number() string {
+// Number covers "go install ...@v1.2.3", which sets no ldflags: Go records the version itself.
+func Number() string {
 	if bi, ok := buildInfo(); Version == "dev" && ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
 		return bi.Main.Version
 	}
@@ -26,7 +26,7 @@ func number() string {
 
 // String is what "isec version" prints.
 func String() string {
-	s := "isec " + number()
+	s := "isec " + Number()
 	if Commit != "" {
 		s += fmt.Sprintf(" (commit %s, %s)", Commit, Date)
 	}
